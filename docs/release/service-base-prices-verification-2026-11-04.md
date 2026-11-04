@@ -23,6 +23,7 @@ Se usó mantenimiento convencional de 3.000 frigorías, prioridad flexible, sin 
 | Recarga de Admin → Precios | ARS 140.001 | El importe persiste |
 | Presupuesto nuevo confirmado por el servidor | ARS 140.001 | ARS 195.001,30 |
 | Restauración desde el editor avanzado, eliminando el override temporal | ARS 140.000 | Guardado correcto; revisión 3, `laborOverrides = {}` |
+| Recarga y nuevo cálculo confirmado por el servidor tras restaurar | ARS 140.000 | ARS 195.000 |
 
 El incremento de ARS 1 en la base produjo ARS 1,30 en el total, coherente con `(140.001 + 10.000) × 1,30`.
 
@@ -34,4 +35,4 @@ El incremento de ARS 1 en la base produjo ARS 1,30 en el total, coherente con `(
 - Cero presupuestos guardados y cero trabajos creados en la fecha de la prueba; los conteos iniciales también eran cero.
 - Cero usuarios de la fixture de regresión persistidos.
 
-Evidencia no secreta en `output/base-price-verification/`: política original, copia recuperable de la función previa, regresión instalada, advisors antes/después, lectura del guardado real y `final-database-verification.json`.
+Evidencia no secreta en `output/base-price-verification/`: política original, copia recuperable de la función previa, regresión instalada, advisors antes/después, lectura del guardado real, `final-database-verification.json`, `browser-e2e.json` y capturas `restored-prices.png` / `restored-calculator.png`.
