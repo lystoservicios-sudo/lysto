@@ -1,5 +1,5 @@
 import 'server-only'
-import { georefAddresses, type GeorefAddress } from './georef'
+import { georefAddresses, georefCensusAddressPoints, type GeorefAddress } from './georef'
 import { geocodeArgentineOpenRouteAddress, geocodeOpenRouteAddress } from './openrouteservice'
 import { findArgentineProvince } from './provinces'
 
@@ -28,6 +28,14 @@ async function geocodeAddress(address: string, apiKey: string, fetcher: typeof f
     (national ? Boolean(findArgentineProvince(a.provincia.id)) : ['02', '06'].includes(a.provincia.id)) && (!provinceId || a.provincia.id === provinceId) &&
     (!city || normalize(a.localidad.nombre) === normalize(city)))
   const candidates = matches.filter(a => a.ubicacion.lat !== null && a.ubicacion.lon !== null)
+  // Bridge an official finer locality to its own census record only. Never
+  // merge textual city aliases or select a precise address in another locality.
+  const censusIdentities = new Set(matches.map(a => `${a.provincia.id}:${a.localidad_censal.id}`))
+  const anchor = matches[0]
+  if (!candidates.length && anchor && censusIdentities.size === 1 && anchor.localidad.id !== anchor.localidad_censal.id) {
+    try { candidates.push(...await georefCensusAddressPoints(anchor, fetcher)) }
+    catch { console.warn('georef_census_lookup_unavailable') }
+  }
   const unique = [...new Map(candidates.map(a => [`${a.ubicacion.lat},${a.ubicacion.lon}`, a])).values()]
   if (unique.length > 1) throw new Error('address_ambiguous')
   if (!unique.length) return { ...await geocode(address, apiKey, fetcher, {

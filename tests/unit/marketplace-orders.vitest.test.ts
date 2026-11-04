@@ -37,6 +37,20 @@ describe('Checkout Pro Orders split contract', () => {
     expect(() => inspectCreatedOrder(checkout, { ...raw, checkout_url: 'https://evil.test/' })).toThrow('invalid_provider_response')
   })
 
+  it('keeps separate receipts for a service and an additional checkout on the same job', () => {
+    const extra = { ...checkout, id: '6c381c9a-4028-4644-a681-a22562c291bf', extra_id: 'extra-1', marketplace_fee: '0.00' }
+    const serviceUrls = buildOrderPayload(checkout, 'https://lysto.test', 'service-receipt').config.online
+    const extraUrls = buildOrderPayload(extra, 'https://lysto.test', 'extra-receipt').config.online
+    for (const field of ['success_url', 'pending_url', 'failure_url'] as const) {
+      const serviceUrl = new URL(serviceUrls[field])
+      const extraUrl = new URL(extraUrls[field])
+      expect(serviceUrl.pathname).toBe(`/app/pagos/resultado/${checkout.id}`)
+      expect(serviceUrl.searchParams.get('confirmacion')).toBe('service-receipt')
+      expect(extraUrl.pathname).toBe(`/app/pagos/resultado/${extra.id}`)
+      expect(extraUrl.searchParams.get('confirmacion')).toBe('extra-receipt')
+    }
+  })
+
   it('approves only an accredited single payment in the canonical order', () => {
     const order = { id: 'ORDTST01ABC', type: 'online', processing_mode: 'manual',
       external_reference: checkout.id, total_amount: '100.05', marketplace_fee: '18.01',

@@ -32,7 +32,7 @@ const street = territory.extend({
   altura: z.object({ inicio: z.object({ derecha: z.number().nullable(), izquierda: z.number().nullable() }), fin: z.object({ derecha: z.number().nullable(), izquierda: z.number().nullable() }) })
 }).transform(withLocality)
 const streetResponse = z.object({ ...page, calles: z.array(street) })
-export const georefAddressSchema = z.object({
+const rawGeorefAddressSchema = z.object({
   altura: z.object({ unidad: z.string().nullable(), valor: z.union([z.number(), z.string()]) }),
   calle: nullableTerritory.extend({ categoria: z.string().nullable() }),
   calle_cruce_1: nullableTerritory.extend({ categoria: z.string().nullable() }),
@@ -40,7 +40,8 @@ export const georefAddressSchema = z.object({
   departamento: territory, localidad: nullableTerritory, localidad_censal: territory,
   nomenclatura: z.string(), piso: z.string().nullable(), provincia: territory,
   ubicacion: z.object({ lat: z.number().nullable(), lon: z.number().nullable() })
-}).transform(withLocality)
+})
+export const georefAddressSchema = rawGeorefAddressSchema.transform(withLocality)
 const addressResponse = z.object({ ...page, direcciones: z.array(georefAddressSchema) })
 export type GeorefAddress = z.infer<typeof georefAddressSchema>
 
@@ -66,6 +67,22 @@ async function get<T>(path: string, params: URLSearchParams, schema: z.ZodType<T
   const parsed = schema.safeParse(await response.json())
   if (!parsed.success) throw new Error('georef_invalid_response')
   return parsed.data
+}
+
+/** A missing finer-locality point may exist on the official census address.
+ * Inspect raw locality fields before withLocality replaces nulls with census.
+ */
+export async function georefCensusAddressPoints(address: GeorefAddress, fetcher: typeof fetch = fetch): Promise<GeorefAddress[]> {
+  const response = await get('direcciones', new URLSearchParams({ max: '100',
+    provincia: address.provincia.id, localidad_censal: address.localidad_censal.id,
+    direccion: `${address.calle.nombre} ${address.altura.valor}`
+  }), z.object({ ...page, direcciones: z.array(rawGeorefAddressSchema) }), fetcher)
+  return response.direcciones.filter(candidate => candidate.localidad.id === null && candidate.localidad.nombre === null &&
+    candidate.provincia.id === address.provincia.id && candidate.localidad_censal.id === address.localidad_censal.id &&
+    candidate.calle.id !== null && normalizeLocationText(candidate.calle.nombre ?? '') === normalizeLocationText(address.calle.nombre ?? '') &&
+    String(candidate.altura.valor) === String(address.altura.valor) &&
+    candidate.ubicacion.lat !== null && candidate.ubicacion.lon !== null)
+    .map(withLocality)
 }
 
 function context(input: LocationSuggestionInput) {

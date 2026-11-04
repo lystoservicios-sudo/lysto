@@ -103,3 +103,21 @@ it('shows the verified provider return without going through account login or cu
   expect(screen.queryByRole('link', { name: 'Ingresar' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Ir al inicio' }).getAttribute('href')).toBe('/app')
 })
+
+it('reconciles the returned service checkout even when another additional checkout is in the URL query', async () => {
+  const additionalCheckout = 'ed8c6361-1129-4f22-b14d-6a70a4e8e288'
+  window.history.replaceState({}, '', `/app/pagos/resultado/${id}?checkout=${additionalCheckout}&status=approved`)
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(json({ ...paid, status: 'ready', providerReferences: [] }))
+    .mockResolvedValueOnce(json({ updated: true }))
+    .mockResolvedValueOnce(json(paid))
+  vi.stubGlobal('fetch', fetcher)
+  render(<PaymentReturn checkoutId={id} />)
+  expect(await screen.findByText('Gracias, tu pago está confirmado')).toBeTruthy()
+  expect(fetcher).toHaveBeenCalledWith('/api/mercadopago/checkouts', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ checkoutId: id, action: 'reconcile_return' })
+  }))
+  expect(fetcher.mock.calls.filter(([, options]) => options?.method !== 'POST').map(([url]) => url))
+    .toEqual([`/api/customer/payment-result?checkoutId=${id}`, `/api/customer/payment-result?checkoutId=${id}`])
+  expect(JSON.stringify(fetcher.mock.calls)).not.toContain(additionalCheckout)
+})
