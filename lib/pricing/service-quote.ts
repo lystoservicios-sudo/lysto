@@ -82,6 +82,14 @@ export const referenceCatalog = {
     maximum: null
   }
 } as const
+export const installationLaborReferences = {
+  2250: 200000,
+  4500: 240000,
+  6000: 260000,
+  8000: 280000,
+  9000: 300000,
+  18000: 400000
+} as const
 export type ScenarioCode = keyof typeof referenceCatalog
 export const scenarioCodes: Record<ServiceIssueSlug, readonly ScenarioCode[]> = {
   no_enfria: ['leak', 'maintenance', 'capacitor', 'compressor'],
@@ -231,18 +239,6 @@ export function calculateServiceQuote(
   let laborReference: number = reference.maximum ?? reference.minimum
   if (scenario === 'installation') {
     const capacity = input.equipment?.capacity ?? 4500
-    laborReference =
-      capacity <= 2250
-        ? 200000
-        : capacity <= 4500
-          ? 240000
-          : capacity <= 6000
-            ? 260000
-            : capacity <= 8000
-              ? 280000
-              : capacity <= 9000
-                ? 300000
-                : 400000
     const bucket =
       capacity <= 2250
         ? 2250
@@ -255,7 +251,8 @@ export function calculateServiceQuote(
               : capacity <= 9000
                 ? 9000
                 : 18000
-    laborReference = policy.laborOverrides[`installation_${bucket}`] ?? laborReference
+    laborReference =
+      policy.laborOverrides[`installation_${bucket}`] ?? installationLaborReferences[bucket]
   } else {
     if (scenario !== 'compressor')
       laborReference = policy.laborOverrides[scenario] ?? laborReference
