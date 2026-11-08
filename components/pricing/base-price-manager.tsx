@@ -28,6 +28,14 @@ const dateLabel = (date: string) => date.split('-').reverse().join('/')
 const fieldsFor = (policy: QuotePolicy) => Object.fromEntries(
   basePriceCatalog.map(({ code }) => [code, String(getBasePrice(policy, code))])
 ) as PriceFields
+const priceGroups = [
+  { group: 'issue', title: 'Motivos de solicitud', column: 'Motivo',
+    description: 'Base para el presupuesto inicial. En instalación se aplica a todas las capacidades cuando se fija un precio por motivo.' },
+  { group: 'service', title: 'Servicios técnicos', column: 'Servicio',
+    description: 'Base de cada trabajo técnico. Si el motivo tiene un precio propio, ese precio se usa para su presupuesto inicial.' },
+  { group: 'installation', title: 'Instalación por capacidad', column: 'Capacidad del equipo',
+    description: 'Precios por tramo en frigorías por hora. Se aplican cuando la instalación no tiene un precio por motivo.' }
+] as const
 
 export function BasePriceManager() {
   const [record, setRecord] = useState<PolicyRecord | null>(null)
@@ -173,15 +181,15 @@ export function BasePriceManager() {
 
           <form onSubmit={save} noValidate className="adm-stack" aria-label="Editar precios base">
             <fieldset disabled={saving || conflict} className={styles.fieldset}>
-              {(['service', 'installation'] as const).map(group => (
+              {priceGroups.map(({ group, title, column, description }) => (
                 <Panel key={group}
-                  title={group === 'service' ? 'Servicios' : 'Instalación por capacidad'}
-                  description={group === 'service' ? 'Precio base de mano de obra, antes de adicionales.' : 'Cada tramo incluye equipos hasta la capacidad indicada, en frigorías por hora.'}
+                  title={title}
+                  description={description}
                   className={styles.catalog}
                 >
                   <table className={styles.table}>
-                    <caption className={styles.srOnly}>{group === 'service' ? 'Precios base de servicios' : 'Precios base de instalación'}</caption>
-                    <thead><tr><th scope="col">{group === 'service' ? 'Servicio' : 'Capacidad del equipo'}</th><th scope="col">Base guardada</th><th scope="col">Precio base (ARS)</th></tr></thead>
+                    <caption className={styles.srOnly}>{title}</caption>
+                    <thead><tr><th scope="col">{column}</th><th scope="col">Base vigente</th><th scope="col">Precio base (ARS)</th></tr></thead>
                     <tbody>
                       {basePriceCatalog.filter(entry => entry.group === group).map(entry => {
                         const value = parseBasePrice(fields[entry.code])
@@ -191,7 +199,7 @@ export function BasePriceManager() {
                         return (
                           <tr key={entry.code}>
                             <th scope="row"><label htmlFor={inputId}>{entry.label}</label>{changed ? <span className={styles.changed}>Sin guardar</span> : null}</th>
-                            <td data-label="Base guardada"><span className={styles.amount}>{ars(getBasePrice(record.policy, entry.code))}</span></td>
+                            <td data-label="Base vigente"><span className={styles.amount}>{ars(getBasePrice(record.policy, entry.code))}</span></td>
                             <td data-label="Precio base (ARS)">
                               <input id={inputId} aria-label={`Precio base de ${entry.label}`} aria-invalid={isInvalid}
                                 aria-describedby={isInvalid ? `${inputId}-error` : record.policy.laborIndex !== 1 ? `${inputId}-effective` : undefined}

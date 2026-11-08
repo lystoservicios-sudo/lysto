@@ -32,13 +32,13 @@ beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('base price administration', () => {
-  it('loads all 13 bases from the current policy and explains the applied labor factor', async () => {
+  it('loads bases for request reasons, technical services and installation ranges', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(record)))
     render(<BasePriceManager />)
     const input = await screen.findByLabelText(maintenanceLabel) as HTMLInputElement
     expect(input.value).toBe('180000')
-    expect(screen.getAllByLabelText(/^Precio base de /)).toHaveLength(13)
-    expect(screen.getByText(/225\.000/)).toBeTruthy()
+    expect(screen.getAllByLabelText(/^Precio base de /)).toHaveLength(20)
+    expect(screen.getAllByText(/225\.000/)).not.toHaveLength(0)
     expect(screen.getByText(/compresor.*cotización técnica/i)).toBeTruthy()
     expect(saveButton().disabled).toBe(true)
   })

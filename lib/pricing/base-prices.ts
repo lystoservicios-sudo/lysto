@@ -3,21 +3,34 @@ import {
   installationLaborReferences,
   quotePolicySchema,
   referenceCatalog,
+  scenarioCodes,
   type QuotePolicy
 } from './service-quote'
+import type { ServiceIssueSlug } from '../domain/types'
 
 export type BasePriceCode = keyof QuotePolicy['laborOverrides']
 
 type BasePriceEntry = {
   code: BasePriceCode
   label: string
-  group: 'service' | 'installation'
+  group: 'issue' | 'service' | 'installation'
   reference: number
+  fallbackCode?: BasePriceCode
 }
 
 const fixedServices = [
   'maintenance', 'deep_maintenance', 'leak', 'board', 'capacitor', 'reversing_valve', 'uninstall'
 ] as const
+
+const issueLabels = {
+  no_enfria: 'No enfría',
+  pierde_agua: 'Pierde agua',
+  hace_ruido: 'Hace ruidos',
+  instalacion: 'Instalación',
+  no_enciende: 'No enciende',
+  no_funciona_calor: 'No calienta',
+  mantenimiento: 'Mantenimiento / Service'
+} satisfies Record<ServiceIssueSlug, string>
 
 export const basePriceCatalog: readonly BasePriceEntry[] = [
   ...fixedServices.map(code => ({
@@ -33,13 +46,26 @@ export const basePriceCatalog: readonly BasePriceEntry[] = [
       : `Más de ${Number(entries[index - 1][0]).toLocaleString('es-AR')} y hasta ${Number(capacity).toLocaleString('es-AR')} frigorías/h`,
     group: 'installation' as const,
     reference
-  }))
+  })),
+  ...(Object.keys(issueLabels) as ServiceIssueSlug[]).map(code => {
+    const scenario = scenarioCodes[code][0]
+    const reference = referenceCatalog[scenario]
+    return {
+      code,
+      label: issueLabels[code],
+      group: 'issue' as const,
+      fallbackCode: scenario === 'installation' ? 'installation_4500' as const : scenario,
+      reference: scenario === 'installation' ? installationLaborReferences[4500] : reference.maximum ?? reference.minimum
+    }
+  })
 ]
 
 export function getBasePrice(policy: QuotePolicy, code: BasePriceCode): number {
   const entry = basePriceCatalog.find(item => item.code === code)
   if (!entry) throw new Error('invalid_base_price_code')
-  return policy.laborOverrides[code] ?? entry.reference
+  return policy.laborOverrides[code]
+    ?? (entry.fallbackCode ? policy.laborOverrides[entry.fallbackCode] : undefined)
+    ?? entry.reference
 }
 
 export function getEffectiveBasePrice(policy: QuotePolicy, code: BasePriceCode): number {

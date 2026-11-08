@@ -91,7 +91,10 @@ export const installationLaborReferences = {
   18000: 400000
 } as const
 export type ScenarioCode = keyof typeof referenceCatalog
-export const scenarioCodes: Record<ServiceIssueSlug, readonly ScenarioCode[]> = {
+export const scenarioCodes: Record<
+  ServiceIssueSlug,
+  readonly [Exclude<ScenarioCode, 'compressor'>, ...ScenarioCode[]]
+> = {
   no_enfria: ['leak', 'maintenance', 'capacitor', 'compressor'],
   pierde_agua: ['maintenance', 'deep_maintenance'],
   hace_ruido: ['maintenance', 'deep_maintenance', 'compressor'],
@@ -100,16 +103,17 @@ export const scenarioCodes: Record<ServiceIssueSlug, readonly ScenarioCode[]> = 
   instalacion: ['installation'],
   mantenimiento: ['maintenance', 'deep_maintenance']
 }
+const serviceIssueCodes = [
+  'no_enfria',
+  'pierde_agua',
+  'hace_ruido',
+  'no_enciende',
+  'no_funciona_calor',
+  'instalacion',
+  'mantenimiento'
+] as const satisfies readonly ServiceIssueSlug[]
 export const quoteInputSchema = z.object({
-  issue: z.enum([
-    'no_enfria',
-    'pierde_agua',
-    'hace_ruido',
-    'no_enciende',
-    'no_funciona_calor',
-    'instalacion',
-    'mantenimiento'
-  ]),
+  issue: z.enum(serviceIssueCodes),
   timeSince: z.enum(['today', 'days', 'weeks', 'months']).default('days'),
   urgency: z.enum(['flexible', 'priority']),
   propertyType: z.enum(['house', 'apartment', 'commercial', 'office']),
@@ -159,6 +163,7 @@ export const quotePolicySchema = z.object({
   laborOverrides: z
     .partialRecord(
       z.enum([
+        ...serviceIssueCodes,
         'maintenance',
         'deep_maintenance',
         'leak',
@@ -225,7 +230,8 @@ export function calculateServiceQuote(
   const input = quoteInputSchema.parse(raw)
   const policy = quotePolicySchema.parse(rawPolicy)
   if (!Number.isFinite(now.getTime())) throw new Error('invalid_quote_date')
-  const scenario = input.scenario ?? scenarioCodes[input.issue][0]
+  const defaultScenario = scenarioCodes[input.issue][0]
+  const scenario = input.scenario ?? defaultScenario
   if (!scenarioCodes[input.issue].includes(scenario)) throw new Error('scenario_not_applicable')
   const reference = referenceCatalog[scenario]
   if (reference.minimum === null)
@@ -237,7 +243,10 @@ export function calculateServiceQuote(
   )
     reviewReasons.push('tariffs_unapproved')
   let laborReference: number = reference.maximum ?? reference.minimum
-  if (scenario === 'installation') {
+  const issueLabor = scenario === defaultScenario ? policy.laborOverrides[input.issue] : undefined
+  if (issueLabor !== undefined) {
+    laborReference = issueLabor
+  } else if (scenario === 'installation') {
     const capacity = input.equipment?.capacity ?? 4500
     const bucket =
       capacity <= 2250

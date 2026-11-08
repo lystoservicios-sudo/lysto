@@ -51,12 +51,14 @@ begin
   update private.customer_request_policy_current set policy_id=original_contract,enabled=true,version=version+1 where singleton
     returning version into contract_version;
 
-  next_policy:=initial_policy||jsonb_build_object('version','base-sync-edit-'||gen_random_uuid(),'laborOverrides',jsonb_build_object('maintenance',140001));
+  next_policy:=initial_policy||jsonb_build_object('version','base-sync-edit-'||gen_random_uuid(),'laborOverrides',
+    '{"maintenance":140001,"no_enfria":200000,"pierde_agua":100000,"hace_ruido":100000,"instalacion":240000,"no_enciende":100000,"no_funciona_calor":100000,"mantenimiento":160000}'::jsonb);
   saved:=public.update_quote_policy_v2(next_policy,quote_revision,'Rollback-only verification of a one peso base edit');
   current_quote:=(saved->>'id')::uuid;
   quote_revision:=(saved->>'revision')::integer;
   read_back:=public.get_quote_policy_record();
   perform pg_temp.assert_sync(read_back->'policy'->'laborOverrides'->>'maintenance'='140001','admin RPC persists the changed base and fresh policy reads return it');
+  perform pg_temp.assert_sync(read_back->'policy'->'laborOverrides'=next_policy->'laborOverrides','admin RPC persists all seven reason-specific bases');
   perform pg_temp.assert_sync((read_back->>'id')::uuid=current_quote,'fresh reads identify the newly saved tariff');
   select policy_id into saved_contract from private.customer_request_policy_current where singleton;
   perform pg_temp.assert_sync(saved_contract<>original_contract,'base edit creates a new immutable customer contract');
