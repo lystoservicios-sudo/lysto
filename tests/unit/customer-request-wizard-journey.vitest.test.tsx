@@ -152,8 +152,8 @@ describe('Pedir seven-step component journey with the real quote/preparation ser
     fireEvent.change(screen.getByLabelText('Fecha de visita'), { target: { value: '2028-01-13' } })
     fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
     fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
-    expect(await screen.findByRole('heading', { name: 'Revisá tu pedido' })).toBeTruthy()
-    const pay = screen.getByRole('button', { name: 'Pagar con Mercado Pago' }) as HTMLButtonElement
+    expect(await screen.findByText('Tu presupuesto')).toBeTruthy()
+    const pay = screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement
     await waitFor(() => expect(pay.disabled).toBe(false))
     expect(fixture.payload?.quote).toMatchObject({ paymentCostBudget: 0, readyToOffer: true, platformFeeRate: .18 })
     const quote = fixture.payload!.quote
@@ -163,7 +163,12 @@ describe('Pedir seven-step component journey with the real quote/preparation ser
     expect(quote.laborReference).toBe(branch.issue === 'instalacion' ? 240000 : 140000)
     expect(fixture.payload?.scope.scenario).toBe(branch.scenario)
     expect(fixture.policy.paymentCostRate).toBe(.06)
-    expect(screen.getByText('Si durante la visita se detectan otros problemas o hacen falta repuestos, el profesional te presentará un presupuesto adicional para que lo revises antes de decidir.')).toBeTruthy()
+    expect(screen.getByText(quote.scope.replace(/\s*\(mano de obra\)$/i, ''))).toBeTruthy()
+    expect(screen.getByText('Traslado de ida y vuelta')).toBeTruthy()
+    expect(screen.getByText('Coordinación del servicio')).toBeTruthy()
+    expect(screen.getByText('Si surge un imprevisto, te avisamos y cotizamos cualquier adicional antes de avanzar.')).toBeTruthy()
+    expect(screen.getByText('Total del servicio').parentElement?.textContent).toContain(quote.total.toLocaleString('es-AR', { minimumFractionDigits: 2 }))
+    expect(screen.queryByText('Ver desglose y aclaraciones')).toBeNull()
     fireEvent.click(pay)
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1))
     expect(assign).toHaveBeenCalledWith('https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=fixture')

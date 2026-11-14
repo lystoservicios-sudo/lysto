@@ -114,11 +114,11 @@ test('customer wizard contracts contextual requests through real preparation and
     "'issue'", "'location'", "'details'", "'orientation'", "'schedule'", "'review'", "'payment'",
     '/api/customer/requests/preview', '/api/customer/requests/prepare',
     '/api/mercadopago/create-preference', '/api/mercadopago/checkouts?jobId=',
-    '/app/trabajos', 'X-Lysto-Customer-Id', 'Pagar con Mercado Pago'
+    '/app/trabajos', 'X-Lysto-Customer-Id', 'Pagar'
   ]) {
     expect(content).toIncludeText(text)
   }
-  for (const text of ['¿Qué está pasando con tu aire?', 'Contanos un poco más', 'Qué vamos a revisar', '¿Cuándo podrías recibirnos?', 'Revisá tu pedido']) expect(screens).toIncludeText(text)
+  for (const text of ['¿Qué está pasando con tu aire?', 'Contanos un poco más', 'Qué vamos a revisar', '¿Cuándo podrías recibirnos?', 'Tu presupuesto']) expect(screens).toIncludeText(text)
   expect(content.includes('window.location.assign(url)')).toBeTruthy()
   expect(/canonical\??\.status === 'approved'/.test(content)).toBeTruthy()
   for (const text of [

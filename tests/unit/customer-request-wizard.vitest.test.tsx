@@ -59,7 +59,7 @@ describe('customer request wizard', () => {
     fireEvent.change(screen.getByLabelText('Fecha de visita'), { target: { value: '2028-01-12' } })
     fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
     fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Pagar con Mercado Pago' }) as HTMLButtonElement).disabled).toBe(false))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement).disabled).toBe(false))
     const [, options] = (fetcher.mock.calls as unknown as [string, RequestInit][])[0]
     expect(JSON.parse(String(options.body)).uploadIntentIds).toEqual(['saved-photo'])
     expect(screen.queryByText('El precio todavía no está confirmado.')).toBeNull()
@@ -175,7 +175,7 @@ describe('customer request wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Elegir horario preferido' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Otra fecha' })); fireEvent.change(screen.getByLabelText('Fecha de visita'), { target: { value: '2028-01-12' } }); fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' })); fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
     expect(await screen.findByText('Necesitamos completar el precio antes de continuar.')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Pagar con Mercado Pago' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.queryByText('Buscando el mejor profesional...')).toBeNull()
     expect(screen.queryByText('Trabajo creado')).toBeNull()
   })

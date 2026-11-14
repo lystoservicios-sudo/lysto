@@ -261,10 +261,12 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   }
   const presentation = paymentPresentation(paymentStatus)
   const canPay = preview?.status === 'ready' && !!preview.previewId && draft.quote?.id === preview.previewId && uploaded && !paymentBusy && !paymentCheckBusy && !pendingError && !previewBusy
+  const reviewing = draft.step === 'review'
+  const quoteTotal = preview?.quote?.total
   const actionLabel = draft.step === 'location' ? 'Continuar con los detalles' : draft.step === 'orientation' ? 'Elegir horario preferido' : draft.step === 'schedule' ? 'Revisar pedido y presupuesto' : 'Continuar'
-  return <div className={styles.flow} data-request-flow>
+  return <div className={styles.flow} data-request-flow data-review={reviewing || undefined}>
     <div className={styles.toolbar}><button className={styles.back} disabled={locked || uploadBusy || locationLocked || stepIndex === 0} onClick={() => go(steps[Math.max(0, stepIndex - 1)])}><ArrowLeft size={19} aria-hidden />Atrás</button><Link className={styles.textButton} href="/app">Salir</Link></div>
-    <div className={styles.progress} tabIndex={-1} ref={stepRef} role="group" aria-label={`Paso ${stepIndex + 1} de 7: ${stepLabels[stepIndex]}`}><div className={styles.progressLabel}><span><strong>Pedir</strong> · Paso {stepIndex + 1} de 7</span><span>{stepLabels[stepIndex]}</span></div><div role="progressbar" aria-label="Progreso de la solicitud" aria-valuemin={1} aria-valuemax={7} aria-valuenow={stepIndex + 1} className={styles.progressTrack}>{steps.map((s, i) => <span key={s} data-active={i <= stepIndex || undefined} />)}</div></div>
+    <div className={styles.progress} tabIndex={-1} ref={stepRef} role="group" aria-label={`Paso ${stepIndex + 1} de 7: ${stepLabels[stepIndex]}`}>{!reviewing && <><div className={styles.progressLabel}><span><strong>Pedir</strong> · Paso {stepIndex + 1} de 7</span><span>{stepLabels[stepIndex]}</span></div><div role="progressbar" aria-label="Progreso de la solicitud" aria-valuemin={1} aria-valuemax={7} aria-valuenow={stepIndex + 1} className={styles.progressTrack}>{steps.map((s, i) => <span key={s} data-active={i <= stepIndex || undefined} />)}</div></>}</div>
     {pendingError && <p role="alert" className={styles.error}>{pendingError}</p>}
     <fieldset disabled={locked || uploadBusy} className={styles.screen} key={draft.step}>
       {draft.step === 'issue' && <IssueScreen imageRef={heroRef} equipment={equipment} equipmentList={equipmentList} answers={answers} onEquipment={selectEquipment} onIssue={issue => update({ type: 'issue', issue })} onPurpose={purpose => update({ type: 'purpose', purpose })} />}
@@ -280,8 +282,12 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
     {draft.step !== 'payment' && <div className={styles.footer}>
       {!errors.length || draft.step === 'orientation' ? null : <p role="status" className={styles.small}>{draft.step === 'issue' ? 'Elegí una opción para continuar.' : draft.step === 'location' ? 'Elegí o completá la ubicación del aire.' : draft.step === 'details' ? 'Completá el dato del servicio para continuar.' : 'Elegí un día y una franja para continuar.'}</p>}
       {invalidCharacteristics && <p role="status" className={styles.error}>Revisá la capacidad declarada: ingresá un número entre 1.000 y 30.000 frigorías o dejalo vacío si no lo sabés.</p>}
-      {draft.step === 'review' ? <button className={styles.primary} data-mp-checkout-cta="checkout-pro" disabled={pending ? paymentBusy || !!pendingError : !canPay} onClick={() => void pay()}>{paymentBusy && <LoaderCircle className={styles.spinner} size={18} aria-hidden />}{paymentBusy ? 'Preparando el pago…' : pending ? 'Reintentar el mismo pedido' : 'Pagar con Mercado Pago'}</button> : <button className={styles.primary} disabled={draft.step === 'orientation' ? !ready || locked || uploadBusy : !canContinue} onClick={draft.step === 'orientation' ? () => { update({ type: 'orientation', accepted: true }); go('schedule') } : advance}>{actionLabel}</button>}
-      <p className={styles.small}>{draft.step === 'review' ? pending ? 'Reintentar conserva el mismo pedido.' : preview?.status === 'ready' ? 'Te llevaremos a Mercado Pago para completar el pago.' : 'Todavía no se realiza ningún cobro.' : draft.step === 'orientation' ? 'Todavía no hay una visita confirmada.' : 'Tus datos se mantienen al volver atrás.'}</p>
+      {reviewing && quoteTotal !== undefined && <div className={styles.quoteTotal} aria-live="polite">
+        <span>{preview?.status === 'ready' ? 'Total del servicio' : 'Total estimado'}</span>
+        <strong>{quoteTotal.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })}</strong>
+      </div>}
+      {reviewing ? <button className={styles.primary} data-mp-checkout-cta="checkout-pro" disabled={pending ? paymentBusy || !!pendingError : !canPay} onClick={() => void pay()}>{paymentBusy && <LoaderCircle className={styles.spinner} size={18} aria-hidden />}{paymentBusy ? 'Preparando el pago…' : pending ? 'Reintentar el mismo pedido' : 'Pagar'}</button> : <button className={styles.primary} disabled={draft.step === 'orientation' ? !ready || locked || uploadBusy : !canContinue} onClick={draft.step === 'orientation' ? () => { update({ type: 'orientation', accepted: true }); go('schedule') } : advance}>{actionLabel}</button>}
+      {!reviewing && <p className={styles.small}>{draft.step === 'orientation' ? 'Todavía no hay una visita confirmada.' : 'Tus datos se mantienen al volver atrás.'}</p>}
       {!uploaded && <div role="status" className={styles.small}><p>{uploadBusy ? 'Guardando tus fotos…' : 'Reintentá guardar las fotos pendientes o quitalas para continuar.'}</p>{draft.step !== 'details' && !uploadBusy && <button className={styles.textButton} onClick={() => go('details')}>Revisar fotos</button>}</div>}
     </div>}
   </div>

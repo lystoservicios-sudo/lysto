@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { AirVent, CalendarDays, ChevronLeft, ChevronRight, Droplets, FileImage, Info, Power, Settings, Snowflake, Sun, Trash2, Volume2, Wrench, type LucideIcon } from 'lucide-react'
+import { AirVent, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Droplets, FileImage, Info, Power, Route, Settings, Snowflake, Sun, Trash2, Volume2, Wrench, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MediaUploader, type SavedPhoto } from '@/components/customer/media-uploader'
 import { AIR_CONDITIONING_ISSUES, TIME_WINDOWS } from '@/lib/domain/constants'
@@ -38,8 +38,8 @@ export function Choices({ label, children, days = false }: { label: string; chil
 export function Choice({ selected, children, onClick, disabled = false }: { selected: boolean; children: ReactNode; onClick: () => void; disabled?: boolean }) {
   return <button type="button" role="radio" aria-checked={selected} disabled={disabled} className={styles.choice} onClick={onClick}>{children}</button>
 }
-export function ScreenHeading({ title, description }: { title: string; description: string }) {
-  return <div><h1 className={styles.title}>{title}</h1><p className={styles.lead}>{description}</p></div>
+export function ScreenHeading({ title, description }: { title: string; description?: string }) {
+  return <div><h1 className={styles.title}>{title}</h1>{description && <p className={styles.lead}>{description}</p>}</div>
 }
 export function equipmentDescription(equipment: RequestEquipment | null) {
   if (!equipment) return 'Completaremos sus datos dentro del pedido.'
@@ -121,8 +121,56 @@ export function ReviewScreen({ equipment, answers, homeRoom, address, preview, b
   const installation = details.kind === 'installation' && details.installationType ? { new: 'Instalación nueva', relocation: 'Reinstalación o traslado', unknown: 'Necesito orientación para instalarlo' }[details.installationType] : null
   const capacity = answers.characteristics ? answers.characteristics.capacity : equipment?.capacity ?? null
   const technology = answers.characteristics ? answers.characteristics.technology : equipment?.technology ?? 'unknown'
-  const displayedEquipment = equipment && answers.characteristics ? { ...equipment, capacity, technology } : equipment
   const characteristics = `Capacidad: ${capacity === null ? 'No sé' : `${capacity.toLocaleString('es-AR')} frigorías`} · Tecnología: ${technology === 'unknown' ? 'No sé' : technology === 'inverter' ? 'Inverter' : 'Convencional'}`
-  return <><ScreenHeading title="Revisá tu pedido" description="Podés corregir los datos antes de pagar." /><EquipmentRow equipment={displayedEquipment} /><dl><Summary label="Equipo y ambiente" value={homeRoom} action="Editar equipo y ubicación" onClick={() => onEdit('location')} /><Summary label="Capacidad y tecnología" value={characteristics} action="Editar características del equipo" onClick={() => onEdit('details')} /><Summary label="Problema o servicio" value={issueLabel} action="Editar problema" onClick={() => onEdit('issue')} /><Summary label="Detalles" value={[timing, contextLabel, frequency, maintenance, installation, details.description].filter(Boolean).join(' · ')} action="Editar detalles" onClick={() => onEdit('details')} /><Summary label="Fotos privadas" value={`${verifiedPhotos} guardadas${pendingPhotos ? ` · ${pendingPhotos} pendientes de guardar` : ''}`} action="Editar fotos" onClick={() => onEdit('details')} /><Summary label="Dirección" value={address} action="Editar dirección" onClick={() => onEdit('location')} /><Summary label="Preferencia de visita" value={`${answers.schedule?.preferredDate ?? ''} · ${answers.schedule?.preferredTimeWindow ?? ''}`} action="Editar horario" onClick={() => onEdit('schedule')} /></dl><div className={styles.price} aria-busy={busy}><p className={styles.muted}>{preview?.status === 'ready' ? 'Precio del servicio' : 'Presupuesto del servicio'}</p>{preview?.quote ? <p className={styles.amount}>${preview.quote.total.toLocaleString('es-AR')}<span>ARS</span></p> : <p className={styles.status}>{busy ? 'Calculando el presupuesto…' : 'El precio todavía no está confirmado.'}</p>}{preview?.scope && <p className={styles.muted}>{preview.scope}</p>}{preview?.quote && <details className={styles.breakdown}><summary>Ver desglose y aclaraciones</summary><p>{preview.status === 'ready' ? 'El importe corresponde al alcance mostrado.' : 'Esta estimación no habilita un cobro hasta completar la revisión.'}</p>{preview.exclusions?.length ? <ul>{preview.exclusions.map(item => <li key={item}>{item}</li>)}</ul> : null}</details>}</div>{preview?.message && <p role="status" className={styles.status}>{preview.message}</p>}{preview?.status !== 'ready' && !busy && (preview?.reason === 'equipment_unknown' ? <button className={styles.textButton} onClick={() => onEdit('details')}>Completar datos del equipo</button> : ['no_available_professional', 'professional_unavailable', 'booking_notice_required'].includes(preview?.reason ?? '') ? <button className={styles.textButton} onClick={() => onEdit('schedule')}>Elegir otro horario</button> : <button className={styles.textButton} onClick={onRetry}>Volver a comprobar el presupuesto</button>)}<div className={styles.note}><Info size={20} aria-hidden /><p>{extraBudgetDisclosure}</p></div></>
+  const title = answers.purpose === 'maintenance' ? 'Mantenimiento de aire acondicionado'
+    : answers.purpose === 'installation' ? 'Instalación de aire acondicionado'
+    : 'Reparación de aire acondicionado'
+  const scope = preview?.scope ?? preview?.quote?.scope ?? (preview?.quote ? issueLabel : undefined)
+
+  return <>
+    <p className={styles.quoteEyebrow}>Tu presupuesto</p>
+    <ScreenHeading title={title} />
+    <div aria-busy={busy}>
+      {preview?.status === 'ready' && scope ? <>
+        <section className={styles.quoteIncludes} aria-labelledby="quote-includes-heading">
+          <h2 className={styles.sectionTitle} id="quote-includes-heading">Qué incluye</h2>
+          <ul className={styles.quoteItems}>
+            <li>
+              <span className={styles.quoteServiceIcon}><Snowflake size={23} aria-hidden /></span>
+              <div><strong>{scope.replace(/\s*\(mano de obra\)$/i, '')}</strong><p>Mano de obra del servicio</p></div>
+            </li>
+            <li><Route size={23} aria-hidden /><strong>Traslado de ida y vuelta</strong></li>
+            <li><CalendarCheck size={23} aria-hidden /><strong>Coordinación del servicio</strong></li>
+          </ul>
+        </section>
+        <aside className={styles.quoteNote}>
+          <p><strong>Si surge un imprevisto, te avisamos y cotizamos cualquier adicional antes de avanzar.</strong></p>
+          <p>Por ejemplo, un repuesto, otra falla o un acceso complicado.</p>
+        </aside>
+      </> : <>
+        <p role="status" className={styles.status}>{busy ? 'Calculando el presupuesto…' : 'El precio todavía no está confirmado.'}</p>
+        {scope && <p className={styles.muted}>{scope}</p>}
+        {!busy && <p className={styles.muted}>{extraBudgetDisclosure}</p>}
+      </>}
+    </div>
+    {preview?.message && <p role="status" className={styles.status}>{preview.message}</p>}
+    {preview?.status !== 'ready' && !busy && (preview?.reason === 'equipment_unknown'
+      ? <button className={styles.textButton} onClick={() => onEdit('details')}>Completar datos del equipo</button>
+      : ['no_available_professional', 'professional_unavailable', 'booking_notice_required'].includes(preview?.reason ?? '')
+        ? <button className={styles.textButton} onClick={() => onEdit('schedule')}>Elegir otro horario</button>
+        : <button className={styles.textButton} onClick={onRetry}>Volver a comprobar el presupuesto</button>)}
+    <details className={styles.visitDetails}>
+      <summary>Datos de la visita</summary>
+      <dl>
+        <Summary label="Equipo y ambiente" value={[equipment?.nickname, homeRoom].filter(Boolean).join(' · ')} action="Editar equipo y ubicación" onClick={() => onEdit('location')} />
+        <Summary label="Capacidad y tecnología" value={characteristics} action="Editar características del equipo" onClick={() => onEdit('details')} />
+        <Summary label="Problema o servicio" value={issueLabel} action="Editar problema" onClick={() => onEdit('issue')} />
+        <Summary label="Detalles" value={[timing, contextLabel, frequency, maintenance, installation, details.description].filter(Boolean).join(' · ')} action="Editar detalles" onClick={() => onEdit('details')} />
+        <Summary label="Fotos privadas" value={`${verifiedPhotos} guardadas${pendingPhotos ? ` · ${pendingPhotos} pendientes de guardar` : ''}`} action="Editar fotos" onClick={() => onEdit('details')} />
+        <Summary label="Dirección" value={address} action="Editar dirección" onClick={() => onEdit('location')} />
+        <Summary label="Preferencia de visita" value={[answers.schedule?.preferredDate, answers.schedule?.preferredTimeWindow].filter(Boolean).join(' · ')} action="Editar horario" onClick={() => onEdit('schedule')} />
+      </dl>
+    </details>
+  </>
 }
 function Summary({ label, value, action, onClick }: { label: string; value: string; action: string; onClick: () => void }) { return <div className={styles.summaryRow}><div><dt>{label}</dt><dd>{value || 'Por completar'}</dd></div><button className={styles.textButton} aria-label={action} onClick={onClick}>Editar</button></div> }

@@ -133,15 +133,15 @@ test('Pedir reuses the owned room, only one real floor and safely reviews an una
     // The disposable environment has no live provider/approved initial-labor policy.
     // This case proves fail-closed handling, not a simulated ready payment.
     expect(['needs_review', 'unavailable']).toContain(preview.status)
-    await expect(page.getByRole('button', { name: 'Pagar con Mercado Pago', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Pagar', exact: true })).toBeDisabled()
     await expect(page.getByText(/También cuando|Cuando está encendido/)).toBeVisible()
     const submitted = response.request().postDataJSON()
     expect(submitted).toMatchObject({ equipmentId: equipment.id, homeId: home.id, floorId, roomId, addressId: address.id, answers: { symptom_context: 'while_on' } })
     expect(response.request().headers()['x-lysto-customer-id']).toBe(actor)
     expect(submitted.amount).toBeUndefined(); expect(submitted.professionalId).toBeUndefined()
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Revisá tu pedido' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Pagar con Mercado Pago', exact: true })).toBeDisabled()
+    await expect(page.getByText('Tu presupuesto', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Pagar', exact: true })).toBeDisabled()
   } finally {
     if (home) {
       const current = await page.request.get('/api/customer/homes', { headers })
