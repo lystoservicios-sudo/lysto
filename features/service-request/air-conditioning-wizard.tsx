@@ -10,14 +10,14 @@ import type { CustomerHomesSnapshot } from '@/lib/customer-homes/contracts'
 import type { ServiceIssueSlug } from '@/lib/domain/types'
 import { privateRequest, PrivateRequestError, requestError } from '@/lib/http/private-client'
 import type { RequestPreviewInput } from '@/lib/customer-requests/contracts'
-import { createRequestDraft, getSelectedRequestAnswers, getRequestServiceIssue, getRequestStepErrors, requestDraftReducer, type RequestDraftAction, type RequestLocationSelection, type RequestStep } from './request-draft'
+import { createRequestDraft, getSelectedRequestAnswers, getRequestServiceIssue, getRequestStepErrors, requestDraftReducer, type RequestDraftAction, type RequestLocationSelection, type RequestSchedulePreference, type RequestStep } from './request-draft'
 import { listRequestEquipment, resolveRequestContext } from './request-context'
 import { clearPendingPayment, clearRequestDraft, clearRequestPhotos, paymentPresentation, readPendingPayment, readRequestDraft, readRequestPhotos, safeCheckoutUrl, storePendingPayment, storeRequestDraft, storeRequestPhotos, type PendingRequestPayment, type PreparedRequest, type RequestPreview, type RetainedRequestPhoto } from './request-flow-client'
 import { airAsset, DetailsScreen, EquipmentRow, IssueScreen, OrientationScreen, ReviewScreen, ScheduleScreen } from './request-screen-parts'
 import type { AirTransitionOrigin } from './request-air-transition'
 import { RequestLocationStep } from './request-location-step'
 import styles from './request-screens.module.css'
-import { earliestCustomerVisitDay } from '@/lib/scheduling/customer-booking-notice'
+import { getCustomerVisitWindows } from '@/lib/scheduling/customer-visit'
 
 const emptyInventory: CustomerHomesSnapshot = { homes: [], addresses: [], equipment: [] }
 const steps: RequestStep[] = ['issue', 'location', 'details', 'orientation', 'schedule', 'review', 'payment']
@@ -25,6 +25,10 @@ const stepLabels = ['Equipo y problema', 'Ubicación', 'Detalles', 'Orientación
 type WizardProps = { customerId?: string; initialData?: CustomerHomesSnapshot; initialIssue?: ServiceIssueSlug; initialEquipmentId?: string }
 type MediaDraft = { files: File[]; saved: SavedPhoto[]; retained: RetainedRequestPhoto[] }
 type Checkout = { id: string; job_id: string; extra_id: string | null; status: string }
+
+function scheduleAvailable(schedule: RequestSchedulePreference | null, now: Date) {
+  return !!schedule && getCustomerVisitWindows(schedule.preferredDate, now).some(time => time === schedule.preferredTimeWindow)
+}
 
 /** Remount on identity change: no private draft, request epoch or photo handles cross accounts. */
 export function AirConditioningWizard(props: WizardProps) { return <RequestWizard key={props.customerId ?? 'unscoped'} {...props} /> }
@@ -52,6 +56,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   const [pendingError, setPendingError] = useState('')
   const [error, setError] = useState('')
   const [locationLocked, setLocationLocked] = useState(false)
+  const [scheduleNow, setScheduleNow] = useState(() => new Date())
   const [uploadBusy, setUploadBusy] = useState(false)
   const [mediaByEquipment, setMediaByEquipment] = useState<Record<string, MediaDraft>>({})
   const [mediaRevision, setMediaRevision] = useState(0)
@@ -83,8 +88,8 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   const uploaded = !uploadBusy && pendingPhotos === 0
   const errors = getRequestStepErrors(draft, draft.step)
   const invalidCharacteristics = answers.characteristics?.capacity !== null && answers.characteristics?.capacity !== undefined && (!Number.isInteger(answers.characteristics.capacity) || answers.characteristics.capacity < 1000 || answers.characteristics.capacity > 30000)
-  const invalidDate = draft.step === 'schedule' && !!answers.schedule?.preferredDate && answers.schedule.preferredDate < earliestCustomerVisitDay()
-  const canContinue = ready && !locked && !previewBusy && !locationLocked && !uploadBusy && (draft.step !== 'details' || uploaded) && errors.length === 0 && !invalidDate && !invalidCharacteristics
+  const scheduleReady = draft.step !== 'schedule' || scheduleAvailable(answers.schedule, scheduleNow)
+  const canContinue = ready && !locked && !previewBusy && !locationLocked && !uploadBusy && (draft.step !== 'details' || uploaded) && errors.length === 0 && scheduleReady && !invalidCharacteristics
   const update = useCallback((action: RequestDraftAction) => { setDraft(current => requestDraftReducer(current, action)) }, [])
   const selectLocation = useCallback((location: RequestLocationSelection | null) => update({ type: 'location', location }), [update])
   const lockLocation = useCallback((value: boolean) => setLocationLocked(value), [])
@@ -123,6 +128,25 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
     stepRef.current?.focus({ preventScroll: true }); stepRef.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' })
   }, [draft.step])
   useEffect(() => {
+    if (draft.step !== 'schedule') return
+    let timer: number | undefined
+    function refresh() {
+      window.clearTimeout(timer)
+      const now = new Date()
+      setScheduleNow(now)
+      const timestamp = now.getTime()
+      // Visit windows start on minute boundaries. Refresh just after one to keep equality eligible.
+      const refreshAt = Math.ceil(timestamp / 60_000) * 60_000 + 1
+      timer = window.setTimeout(refresh, refreshAt - timestamp)
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [draft.step])
+  useEffect(() => {
     if (!pending) return
     const prevent = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     window.addEventListener('beforeunload', prevent)
@@ -152,6 +176,12 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
     })
   }
   function go(step: RequestStep) { if (!locked && !uploadBusy && !locationLocked) { if (step !== 'location') setAirTransition(null); setError(''); update({ type: 'go-step', step }) } }
+  function returnToSchedule() {
+    setScheduleNow(new Date())
+    setPreview(null)
+    setError('')
+    update({ type: 'go-step', step: 'schedule' })
+  }
   function previewInput(): RequestPreviewInput {
     if (!equipment || !answers.location || !answers.schedule) throw new Error('Completá el equipo, la ubicación y el horario antes de revisar el presupuesto.')
     const issue = answers.purpose === 'repair' ? answers.issue : answers.purpose === 'maintenance' ? 'mantenimiento' : 'instalacion'
@@ -161,12 +191,14 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   async function calculatePreview() {
     if (locked || uploadBusy || !customerId) return
     if (!uploaded) { go('details'); setError('Hay fotos pendientes de guardar. Reintentá guardarlas o quitalas para continuar.'); return }
+    if (!scheduleAvailable(answers.schedule, new Date())) { returnToSchedule(); return }
     const revision = draft.inputRevision, mediaVersion = mediaRevision, epoch = ++previewEpoch.current
     setPreviewBusy(true); setError('')
     const current = () => alive.current && latest.current.draft.actorId === customerId && latest.current.draft.inputRevision === revision && latest.current.mediaRevision === mediaVersion && previewEpoch.current === epoch
     try {
       const result = await privateRequest<RequestPreview>('/api/customer/requests/preview', 'POST', previewInput(), { 'X-Lysto-Customer-Id': customerId })
       if (!current()) return
+      if (result.reason === 'booking_notice_required') { returnToSchedule(); return }
       setPreview(result)
       if (result.previewId) update({ type: 'quote', quote: { id: result.previewId, actorId: customerId, inputRevision: revision } })
     } catch (failure) { if (current()) setError(requestError(failure)) }
@@ -210,6 +242,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   async function pay() {
     if (paymentBusyRef.current || paymentCheckRef.current || uploadBusy || !uploaded || !customerId || pendingError) return
     if (!pendingRef.current && (preview?.status !== 'ready' || !preview.previewId || draft.quote?.id !== preview.previewId)) return
+    if (!pendingRef.current && !scheduleAvailable(answers.schedule, new Date())) { returnToSchedule(); return }
     paymentBusyRef.current = true; setPaymentBusy(true); setError('')
     let command = pendingRef.current
     try {
@@ -223,6 +256,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
         if (prepared.status === 'ready' && !prepared.jobId) throw new Error('El sistema todavía no confirmó la referencia del pedido. Reintentá el mismo pedido, sin iniciar otro.')
         if (prepared.status !== 'ready') {
           clearPendingPayment(customerId); pendingRef.current = null; setPending(null)
+          if (prepared.reason === 'booking_notice_required') { returnToSchedule(); return }
           setPreview({ ...prepared, status: prepared.status === 'price_changed' ? 'needs_review' : prepared.status })
           setError(prepared.message ?? 'Necesitamos volver a comprobar el presupuesto antes de habilitar el pago.')
           return
@@ -273,7 +307,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
       {draft.step === 'location' && <RequestLocationStep customerId={customerId} data={data} equipmentId={draft.selectedEquipmentId} selection={answers.location} onData={setData} onEquipmentCreated={registeredEquipment} onSelect={selectLocation} onLock={lockLocation} transition={airTransition} onTransitionDone={transitionDone} />}
       {draft.step === 'details' && <DetailsScreen customerId={customerId} equipment={equipment} answers={answers} onDetails={details => update({ type: 'details', details })} characteristics={answers.characteristics} onCharacteristics={characteristics => update({ type: 'characteristics', characteristics })} files={media.files} savedPhotos={media.saved} retainedPhotos={media.retained} onRemoveRetained={intentId => changeMedia({ retained: media.retained.filter(photo => photo.intentId !== intentId) })} onFiles={files => changeMedia({ files, saved: media.saved.filter(p => files.includes(p.file)) })} onSaved={saved => changeMedia({ saved })} onUploadBusy={busy => { if (alive.current) setUploadBusy(busy) }} mediaKey={`${customerId}:${mediaKey}`} />}
       {draft.step === 'orientation' && <OrientationScreen equipment={equipment} answers={answers} onCorrect={() => go('details')} />}
-      {draft.step === 'schedule' && <ScheduleScreen equipment={equipment} value={answers.schedule} onChange={schedule => update({ type: 'schedule', schedule })} address={postal} onAddress={() => go('location')} />}
+      {draft.step === 'schedule' && <ScheduleScreen equipment={equipment} value={answers.schedule} onChange={schedule => update({ type: 'schedule', schedule })} address={postal} onAddress={() => go('location')} now={scheduleNow} />}
       {draft.step === 'review' && <ReviewScreen equipment={equipment} answers={answers} homeRoom={[home?.name, room?.name].filter(Boolean).join(' · ')} address={postal} preview={preview} busy={previewBusy} onEdit={go} onRetry={() => void calculatePreview()} verifiedPhotos={media.retained.length + media.saved.length} pendingPhotos={media.files.length - media.saved.length} />}
     </fieldset>
     {error && <p role="alert" className={styles.error}>{error}</p>}

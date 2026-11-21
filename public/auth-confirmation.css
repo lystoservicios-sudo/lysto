@@ -51,17 +51,15 @@ body {
 
 .confirmation-brand {
   display: inline-flex;
-  align-items: baseline;
-  color: var(--confirmation-ink);
-  font-size: 48px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -.04em;
-  text-decoration: none;
+  align-items: center;
+  min-height: 44px;
 }
 
-.confirmation-brand > span {
-  color: var(--confirmation-blue);
+.confirmation-brand > img {
+  display: block;
+  width: 144px;
+  max-width: 100%;
+  height: auto;
 }
 
 .confirmation-identity p {
@@ -71,7 +69,7 @@ body {
   line-height: 1.5;
 }
 
-.confirmation-banner img {
+.confirmation-banner-inner > img {
   display: block;
   width: 200px;
   max-width: 57%;
@@ -187,15 +185,15 @@ body {
     height: 236px;
   }
 
-  .confirmation-brand {
-    font-size: 56px;
+  .confirmation-brand > img {
+    width: 172px;
   }
 
   .confirmation-identity p {
     font-size: 15px;
   }
 
-  .confirmation-banner img {
+  .confirmation-banner-inner > img {
     width: 240px;
     height: 236px;
     margin-right: 0;
@@ -213,8 +211,8 @@ body {
     height: 184px;
   }
 
-  .confirmation-brand {
-    font-size: 42px;
+  .confirmation-brand > img {
+    width: 128px;
   }
 
   .confirmation-identity p {

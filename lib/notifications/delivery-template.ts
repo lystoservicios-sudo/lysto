@@ -163,7 +163,7 @@ function emailShell(input: {
   note?: string
   reason: string
 }) {
-  const logo = new URL('/images/email/lysto-logo.png', input.origin).href
+  const logo = new URL('/images/email/lysto-logo.png?v=2', input.origin).href
   const illustration = new URL(`/images/email/${familyAsset[input.family]}`, input.origin).href
   const secondary = input.secondary?.length
     ? `<div style="padding-top:18px;text-align:center">${input.secondary

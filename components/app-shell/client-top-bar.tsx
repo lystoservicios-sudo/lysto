@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { Bell, CircleUserRound } from 'lucide-react'
 
@@ -15,9 +16,8 @@ export function ClientTopBar({ identity }: { identity?: AccountIdentity }) {
       className="z-30 flex min-h-16 items-center justify-between border-b border-slate-200/80 bg-white px-4"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <Link href="/app" aria-label="Lysto, inicio" className="inline-flex min-h-12 items-center gap-2 rounded-xl text-xl font-extrabold tracking-tight text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
-        <svg viewBox="0 0 34 38" width="24" height="27" aria-hidden="true" className="text-blue-700"><path d="M9 1a7 7 0 0 1 7 7v16h10a7 7 0 0 1 0 14H9a7 7 0 0 1-7-7V8a7 7 0 0 1 7-7Z" fill="currentColor" /><path d="M16 24v7a7 7 0 0 1-7 7h17a7 7 0 0 0 0-14Z" fill="white" opacity=".17" /></svg>
-        <span>lysto<span className="text-blue-700">.</span></span>
+      <Link href="/app" aria-label="Lysto, inicio" className="inline-flex min-h-12 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
+        <Image src="/images/brand/lysto-logo.svg" alt="" width={1360} height={310} className="h-auto w-32" />
       </Link>
 
       <div className="flex items-center gap-1">

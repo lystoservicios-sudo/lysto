@@ -4,13 +4,13 @@ import Image from 'next/image'
 import { AirVent, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Droplets, FileImage, Info, Power, Route, Settings, Snowflake, Sun, Trash2, Volume2, Wrench, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MediaUploader, type SavedPhoto } from '@/components/customer/media-uploader'
-import { AIR_CONDITIONING_ISSUES, TIME_WINDOWS } from '@/lib/domain/constants'
+import { AIR_CONDITIONING_ISSUES } from '@/lib/domain/constants'
 import { generateDiagnosis } from '@/lib/diagnosis/rules'
 import type { ServiceIssueSlug, TimeSince } from '@/lib/domain/types'
 import type { RequestEquipment } from './request-context'
 import type { RequestEquipmentAnswers, RequestDetails, RequestRepairIssue, RequestSchedulePreference } from './request-draft'
 import { futureVisitDays, type RequestPreview, type RetainedRequestPhoto } from './request-flow-client'
-import { CUSTOMER_BOOKING_NOTICE, customerBookingNoticeMessage } from '@/lib/scheduling/customer-booking-notice'
+import { getCustomerVisitWindows } from '@/lib/scheduling/customer-visit'
 import styles from './request-screens.module.css'
 
 export const extraBudgetDisclosure = 'Si durante la visita se detectan otros problemas o hacen falta repuestos, el profesional te presentará un presupuesto adicional para que lo revises antes de decidir.'
@@ -102,12 +102,38 @@ export function OrientationScreen({ equipment, answers, onCorrect }: { equipment
   const items = planned ? (issue === 'instalacion' ? [['Ubicación y soporte del equipo', 'Revisión del espacio y de los soportes necesarios.'], ['Conexión eléctrica', 'Verificación de la alimentación del equipo.'], ['Recorrido y materiales', 'Evaluación del acceso y la distancia de las cañerías.'], ['Salida de agua', 'Revisión del recorrido y la pendiente del desagüe.']] : [['Filtros', 'Revisión y limpieza según el estado del equipo.'], ['Unidad interior', 'Revisión y limpieza del evaporador.'], ['Desagüe', 'Revisión de la salida de agua.'], ['Funcionamiento general', 'Control de temperatura y rendimiento.']]) : diagnosis?.causes.map(c => [c.label, c.customerHint]) ?? [['Funcionamiento del equipo', 'Revisaremos el síntoma que nos cuentes y el estado del aire.'], ['Conexiones y acceso', 'El profesional comprobará las condiciones del equipo durante la visita.']]
   return <><ScreenHeading title={planned || !issue ? 'Qué vamos a revisar' : 'Qué puede estar pasando'} description="El diagnóstico se confirma durante la visita." /><EquipmentRow equipment={equipment} /><ul className={styles.reviewList} aria-label={planned || !issue ? 'Revisión del servicio' : 'Posibles causas'}>{items.map(([title, description], index) => { const Icon = [Droplets, AirVent, Wrench, Snowflake][index % 4]; return <li key={title}><Icon size={24} strokeWidth={1.6} aria-hidden /><div><h3>{title}</h3><p>{description}</p></div></li> })}</ul><div className={styles.note}><Info size={20} aria-hidden /><div><strong>Antes de realizar el trabajo</strong><p>{planned ? 'El profesional confirmará el alcance y los materiales necesarios antes de realizar el trabajo.' : 'El técnico confirmará qué está pasando antes de indicarte la solución.'}</p><p>{extraBudgetDisclosure}</p></div></div><button className={styles.textButton} onClick={onCorrect}>Corregir lo que conté</button></>
 }
-export function ScheduleScreen({ equipment, value, onChange, address, onAddress }: { equipment: RequestEquipment | null; value: RequestSchedulePreference | null; onChange: (value: RequestSchedulePreference | null) => void; address: string; onAddress: () => void }) {
-  const days = futureVisitDays()
-  const custom = !!value?.preferredDate && !days.some(d => d.value === value.preferredDate)
+export function ScheduleScreen({ equipment, value, onChange, address, onAddress, now }: { equipment: RequestEquipment | null; value: RequestSchedulePreference | null; onChange: (value: RequestSchedulePreference | null) => void; address: string; onAddress: () => void; now: Date }) {
+  const days = futureVisitDays(now)
+  const preferredDate = value?.preferredDate ?? ''
+  const preferredTimeWindow = value?.preferredTimeWindow ?? ''
+  const availableWindows = getCustomerVisitWindows(preferredDate, now)
+  const custom = !!preferredDate && !days.some(day => day.value === preferredDate)
   const [customDate, setCustomDate] = useLocalCustomDate(custom)
-  const patch = (part: Partial<RequestSchedulePreference>) => onChange({ preferredDate: value?.preferredDate ?? '', preferredTimeWindow: value?.preferredTimeWindow ?? '', urgency: value?.urgency ?? 'flexible', ...part })
-  return <><ScreenHeading title="¿Cuándo podrías recibirnos?" description="Elegí tu día y franja preferidos." /><p className={styles.status}>{CUSTOMER_BOOKING_NOTICE}</p><EquipmentRow equipment={equipment} /><section className={styles.section}><h2 className={styles.sectionTitle}>Elegí un día</h2><Choices label="Día preferido" days>{days.map(d => <Choice key={d.value} selected={!customDate && value?.preferredDate === d.value} onClick={() => { setCustomDate(false); patch({ preferredDate: d.value }) }}>{d.label}</Choice>)}<Choice selected={customDate} onClick={() => { setCustomDate(true); patch({ preferredDate: '' }) }}><CalendarDays size={21} aria-hidden />Otra fecha</Choice></Choices>{customDate && <div className={styles.field}><label htmlFor="request-date">Fecha de visita</label><input id="request-date" type="date" min={days[0].value} value={value?.preferredDate ?? ''} onChange={e => patch({ preferredDate: e.target.value })} /></div>}</section><section className={styles.section}><h2 className={styles.sectionTitle}>Franja preferida</h2><Choices label="Franja horaria">{TIME_WINDOWS.map(time => <Choice key={time} selected={value?.preferredTimeWindow === time} onClick={() => patch({ preferredTimeWindow: time })}>{time}</Choice>)}</Choices></section><div className={styles.note}><CalendarDays size={21} aria-hidden /><div><strong>Es una preferencia, no un turno confirmado.</strong><p>La disponibilidad se comprueba antes de habilitar el pago.</p></div></div><div className={styles.summaryRow}><div><p className={styles.small}>Dirección de visita</p><p>{address}</p></div><button className={styles.textButton} onClick={onAddress}>Cambiar</button></div>{value?.preferredDate && value.preferredDate < days[0].value && <p role="status" className={styles.error}>{customerBookingNoticeMessage()}</p>}</>
+  function selectDate(date: string) {
+    const keepWindow = getCustomerVisitWindows(date, now).some(time => time === preferredTimeWindow)
+    onChange({ preferredDate: date, preferredTimeWindow: keepWindow ? preferredTimeWindow : '', urgency: value?.urgency ?? 'flexible' })
+  }
+  return <>
+    <ScreenHeading title="¿Cuándo podrías recibirnos?" description="Elegí tu día y franja preferidos." />
+    <EquipmentRow equipment={equipment} />
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Elegí un día</h2>
+      <Choices label="Día preferido" days>
+        {days.map(day => <Choice key={day.value} selected={!customDate && preferredDate === day.value} onClick={() => { setCustomDate(false); selectDate(day.value) }}>{day.label}</Choice>)}
+        <Choice selected={customDate} onClick={() => { setCustomDate(true); selectDate('') }}><CalendarDays size={21} aria-hidden />Otra fecha</Choice>
+      </Choices>
+      {customDate && <div className={styles.field}>
+        <label htmlFor="request-date">Fecha de visita</label>
+        <input id="request-date" type="date" min={days[0].value} value={availableWindows.length ? preferredDate : ''} onChange={event => selectDate(event.target.value)} />
+      </div>}
+    </section>
+    <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>Franja preferida</h2>
+      <Choices label="Franja horaria">{availableWindows.map(time => <Choice key={time} selected={preferredTimeWindow === time} onClick={() => onChange({ preferredDate, preferredTimeWindow: time, urgency: value?.urgency ?? 'flexible' })}>{time}</Choice>)}</Choices>
+    </section>
+    <div className={styles.note}><CalendarDays size={21} aria-hidden /><div><strong>Es una preferencia, no un turno confirmado.</strong><p>La disponibilidad se comprueba antes de habilitar el pago.</p></div></div>
+    <div className={styles.summaryRow}><div><p className={styles.small}>Dirección de visita</p><p>{address}</p></div><button className={styles.textButton} onClick={onAddress}>Cambiar</button></div>
+  </>
 }
 // Custom-date UI state is local; the selected date remains in the actor/equipment draft.
 function useLocalCustomDate(initial: boolean) { return useState(initial) }

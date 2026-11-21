@@ -39,21 +39,24 @@ function reachSchedule() {
 const quote = calculateServiceQuote({ issue: 'pierde_agua', timeSince: 'days', urgency: 'flexible', propertyType: 'house', access: {}, equipment: { capacity: 3000, technology: 'inverter' }, materialsConfirmed: false }, defaultQuotePolicy)
 
 describe('Pedir approved contextual screens', () => {
-  it('starts the calendar at the third weekday and blocks an earlier custom date', () => {
+  it('starts the calendar on the first day with an eligible window and omits earlier custom choices', () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-25T15:00:00Z'))
     mount(); reachSchedule()
-    expect(screen.getByText(/3 días hábiles de anticipación/)).toBeTruthy()
-    expect(screen.queryByRole('radio', { name: /26 oct/ })).toBeNull()
-    expect(screen.getByRole('radio', { name: /28 oct/ })).toBeTruthy()
+    expect(screen.queryByText(/3 días hábiles|30 horas|anticipación/i)).toBeNull()
+    expect(screen.queryByRole('radio', { name: /25 oct/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /26 oct/ })).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: 'Otra fecha' }))
     const date = screen.getByLabelText('Fecha de visita')
-    expect(date.getAttribute('min')).toBe('2026-10-28')
-    fireEvent.change(date, { target: { value: '2026-10-27' } })
-    fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
-    expect((screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByRole('status').textContent).toContain('28/10/2026')
-    fireEvent.change(date, { target: { value: '2026-10-28' } })
-    expect((screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }) as HTMLButtonElement).disabled).toBe(false)
+    const windows = within(screen.getByRole('radiogroup', { name: 'Franja horaria' }))
+    const review = screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }) as HTMLButtonElement
+    expect(date.getAttribute('min')).toBe('2026-10-26')
+    fireEvent.change(date, { target: { value: '2026-10-25' } })
+    expect(windows.queryAllByRole('radio')).toHaveLength(0)
+    expect(review.disabled).toBe(true)
+    fireEvent.change(date, { target: { value: '2026-10-26' } })
+    expect(windows.getAllByRole('radio').map(option => option.textContent)).toEqual(['18:00 – 20:00'])
+    fireEvent.click(windows.getByRole('radio', { name: '18:00 – 20:00' }))
+    expect(review.disabled).toBe(false)
   })
   it('uses the selected real equipment and compact symptom illustration without inventing a room', () => {
     mount()

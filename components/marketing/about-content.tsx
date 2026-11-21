@@ -1,5 +1,6 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowUpRight, Check, ClipboardList, Headphones, House, MessageCircle, RefreshCw, Users, Wrench } from 'lucide-react'
+import { ArrowUpRight, ClipboardList, Headphones, House, MessageCircle, RefreshCw, Users, Wrench } from 'lucide-react'
 import './about-content.css'
 
 export function AboutTeam() {
@@ -20,6 +21,6 @@ export function AboutLearning() {
       { icon: RefreshCw, title: 'Revisar cómo trabajamos.', text: 'Aprender de cada visita permite ajustar la coordinación, aclarar la información y mejorar nuestros procedimientos. El objetivo es que el próximo servicio sea más claro y ordenado.' },
       { icon: Users, title: 'Compartir lo aprendido.', text: 'La preparación del equipo no termina al incorporarse. Buscamos que la capacitación, las guías de trabajo y el intercambio de experiencia acompañen el crecimiento de Lysto.' },
     ].map(({ icon: Icon, title, text }) => <article key={title}><Icon size={27} strokeWidth={1.5} aria-hidden="true"/><h3>{title}</h3><p>{text}</p></article>)}</div></section>
-    <section className="m-container m-about-direction" aria-labelledby="about-direction-title"><div><span className="m-about-direction-label">Nuestro próximo paso empieza acá.</span><h2 id="about-direction-title">Crecer, sin perder<br/>el cuidado.</h2><p>Hoy empezamos con aire acondicionado en Buenos Aires. Queremos llegar a más hogares, sumando personas preparadas y procesos que puedan sostener la calidad del servicio.</p><p>La dirección es simple: hogares más cómodos, personas más tranquilas y una relación que dure más que un arreglo.</p><Link href="/contacto" className="m-text-link">Conversemos <ArrowUpRight size={17} aria-hidden="true"/></Link></div><div className="m-about-direction-mark" aria-hidden="true"><House strokeWidth={1}/><span><Check strokeWidth={2}/></span></div></section>
+    <section className="m-container m-about-direction" aria-labelledby="about-direction-title"><div><span className="m-about-direction-label">Nuestro próximo paso empieza acá.</span><h2 id="about-direction-title">Crecer, sin perder<br/>el cuidado.</h2><p>Hoy empezamos con aire acondicionado en Buenos Aires. Queremos llegar a más hogares, sumando personas preparadas y procesos que puedan sostener la calidad del servicio.</p><p>La dirección es simple: hogares más cómodos, personas más tranquilas y una relación que dure más que un arreglo.</p><Link href="/contacto" className="m-text-link">Conversemos <ArrowUpRight size={17} aria-hidden="true"/></Link></div><div className="m-about-direction-mark" aria-hidden="true"><Image src="/images/brand/lysto-mark.svg" width={800} height={800} alt="" unoptimized /></div></section>
   </>
 }

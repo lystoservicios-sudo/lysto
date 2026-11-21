@@ -18,12 +18,13 @@ describe('customer email confirmation presentation', () => {
 
     expect(page.documentElement.lang).toBe('es')
     expect(page.querySelector('link[rel="stylesheet"]')?.getAttribute('href')).toBe('/auth-confirmation.css')
-    expect(page.querySelector('.confirmation-brand')?.textContent).toBe('lysto.')
+    expect(page.querySelector('.confirmation-brand img')?.getAttribute('src')).toBe('/images/brand/lysto-logo.svg')
+    expect(page.querySelector('.confirmation-brand img')?.getAttribute('alt')).toBe('')
     expect(page.querySelector('.confirmation-brand')?.getAttribute('href')).toBe('/')
     expect(page.querySelector('.confirmation-brand')?.getAttribute('aria-label')).toBe('Lysto, volver al inicio')
     expect(page.querySelector('.confirmation-identity p')?.textContent).toBe('Tu hogar, conectado.')
-    expect(page.querySelector('img')?.getAttribute('src')).toBe('/images/room-architecture.webp')
-    expect(page.querySelector('img')?.getAttribute('alt')).toBe('')
+    expect(page.querySelector('.confirmation-banner-inner > img')?.getAttribute('src')).toBe('/images/room-architecture.webp')
+    expect(page.querySelector('.confirmation-banner-inner > img')?.getAttribute('alt')).toBe('')
     expect(page.querySelector('main')?.getAttribute('tabindex')).toBe('-1')
     expect(page.querySelector('main')?.getAttribute('aria-labelledby')).toBe('confirmation-title')
     expect(page.querySelector('h1')?.textContent).toBe('Confirmar correo')
@@ -69,7 +70,7 @@ describe('customer email confirmation presentation', () => {
 
     expect(page.querySelector('[role="alert"]')?.textContent).toBe(message)
     expect(page.querySelector('script, [onerror]')).toBeNull()
-    expect(page.querySelectorAll('img')).toHaveLength(1)
+    expect(page.querySelectorAll('.confirmation-message img')).toHaveLength(0)
   })
 
   it.each([
@@ -96,7 +97,7 @@ describe('customer email confirmation presentation', () => {
     expect(css).toContain('min-height: 48px')
     expect(css).toContain('width: min(100% - 48px, 440px)')
     expect(css).toContain('height: 208px')
-    expect(css).toContain('font-size: 48px')
+    expect(css).toContain('.confirmation-brand > img')
     expect(css).toContain('max-width: 57%')
     expect(css).toContain('mix-blend-mode: multiply')
     expect(css).toContain(':focus-visible')

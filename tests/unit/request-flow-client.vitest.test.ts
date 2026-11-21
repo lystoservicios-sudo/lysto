@@ -22,18 +22,17 @@ describe('actor-bound request recovery', () => {
     expect(readPendingPayment(actor).error).toBeTruthy()
   })
   it.each([
-    ['2026-10-25T15:00:00Z', '2026-10-28'],
-    ['2026-10-26T15:00:00Z', '2026-10-29'],
-    ['2026-10-30T15:00:00Z', '2026-11-04'],
-    ['2026-10-31T15:00:00Z', '2026-11-04'],
-    ['2026-10-14T01:00:00Z', '2026-10-16'],
-    ['2026-12-31T20:00:00Z', '2027-01-05']
-  ])('starts after three weekdays from Argentina day: %s -> %s', (now, earliest) => {
+    ['2026-11-20T15:00:00Z', '2026-11-21'],
+    ['2026-11-20T15:00:00.001Z', '2026-11-22'],
+    ['2026-11-20T16:00:00Z', '2026-11-22'],
+    ['2026-11-21T01:00:00Z', '2026-11-22'],
+    ['2026-12-31T20:00:00Z', '2027-01-02']
+  ])('starts on the first Argentina day with a window at least 30 hours away: %s -> %s', (now, earliest) => {
     expect(futureVisitDays(new Date(now))[0].value).toBe(earliest)
   })
   it('still offers weekends after the minimum notice has elapsed', () => {
-    expect(futureVisitDays(new Date('2026-10-26T15:00:00Z')).map(day => day.value))
-      .toEqual(['2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01'])
+    expect(futureVisitDays(new Date('2026-11-20T15:00:00Z')).map(day => day.value))
+      .toEqual(['2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24'])
   })
   it('renders only canonical approval and keeps ready/payment-return unresolved', () => {
     expect(paymentPresentation('approved').title).toBe('Pago confirmado')

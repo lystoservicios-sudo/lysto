@@ -31,10 +31,8 @@
 .m-about-direction p { font-size: 16px; line-height: 1.85; color: #4a6151; margin-top: 23px; max-width: 565px; }
 .m-about-direction p+p { margin-top: 12px; }
 .m-about-direction .m-text-link { margin-top: 18px; color: var(--m-blue); }
-.m-about-direction-mark { width: min(100%,245px); aspect-ratio: 1; border: 1px solid #c6d8bd; border-radius: 50%; position: relative; display: grid; place-items: center; margin-inline: auto; color: #426b50; }
-.m-about-direction-mark>svg { width: 54%; height: 54%; }
-.m-about-direction-mark>span { position: absolute; right: 5px; bottom: 8px; width: 62px; height: 62px; background: #ddf5a7; border-radius: 50%; display: grid; place-items: center; border: 7px solid #eef5e8; color: var(--m-blue); }
-.m-about-direction-mark>span>svg { width: 27px; height: 27px; }
+.m-about-direction-mark { width: min(100%,245px); aspect-ratio: 1; border: 1px solid #c6d8bd; border-radius: 50%; display: grid; place-items: center; margin-inline: auto; }
+.m-about-direction-mark>img { width: 65%; height: auto; }
 @media(max-width:1100px) { .m-about-team-grid,.m-about-learning-heading,.m-about-direction { gap: 40px; } .m-about-learning-grid { gap: 32px; } .m-about-team-map { padding: 28px; } .m-about-direction { padding: 45px; } }
 @media(max-width:760px) {
   .m-about-team { padding-block: 58px; }
@@ -58,6 +56,5 @@
   .m-about-direction { grid-template-columns: 1fr; gap: 31px; padding: 33px 27px; border-radius: 20px; margin-bottom: 60px; }
   .m-about-direction p { font-size: 15px; }
   .m-about-direction-mark { width: 140px; margin-inline: auto 0; }
-  .m-about-direction-mark>span { width: 47px; height: 47px; right: -5px; bottom: -5px; border-width: 5px; }
 }
 @media(max-width:360px) { .m-about-team-map { padding-inline: 20px; } .m-about-team-home strong { font-size: 16px; } .m-about-direction { padding-inline: 24px; } }

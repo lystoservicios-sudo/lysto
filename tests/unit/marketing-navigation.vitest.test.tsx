@@ -1,11 +1,22 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MarketingHeader } from '@/components/layout/marketing-header'
+import { MarketingFooter } from '@/components/marketing/shared'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }))
 afterEach(cleanup)
 
 describe('public website navigation', () => {
+  it('uses the official Lysto logo for the header and footer home links', () => {
+    render(<><MarketingHeader /><MarketingFooter /></>)
+    const homeLinks = screen.getAllByRole('link', { name: 'Lysto, inicio' })
+    expect(homeLinks).toHaveLength(2)
+    for (const link of homeLinks) {
+      expect(link.getAttribute('href')).toBe('/')
+      expect(link.querySelector('img')?.getAttribute('src')).toBe('/images/brand/lysto-logo.svg')
+    }
+  })
+
   it('offers the four public pages and account access', () => {
     render(<MarketingHeader />)
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })

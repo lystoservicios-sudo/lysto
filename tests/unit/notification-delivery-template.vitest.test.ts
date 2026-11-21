@@ -15,7 +15,7 @@ describe('versioned transactional notification templates', () => {
     { eventType: 'professional.approved', aggregateId: id, audience: 'professional' }
   ] as const)('uses the official responsive Lysto email shell for $eventType', (context) => {
     const message = renderOutboxNotification(context, origin)
-    expect(message.html).toContain(`${origin}/images/email/lysto-logo.png`)
+    expect(message.html).toContain(`src="${origin}/images/email/lysto-logo.png?v=2"`)
     expect(message.html).toContain('role="presentation"')
     expect(message.html).toContain('max-width:640px')
     expect(message.html).toContain('Recibís este correo porque')
@@ -143,7 +143,7 @@ describe('versioned transactional notification templates', () => {
       { email: 'tecnica@lysto.test', invitationToken: token, temporaryPassword: '1234567' },
       origin
     )
-    expect(message.html).toContain(`${origin}/images/email/lysto-logo.png`)
+    expect(message.html).toContain(`src="${origin}/images/email/lysto-logo.png?v=2"`)
     expect(message.html).toContain(`${origin}/images/email/email-professionals.jpg`)
     expect(message.html).toContain('Contraseña provisoria')
   })

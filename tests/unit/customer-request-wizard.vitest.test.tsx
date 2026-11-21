@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaUploader } from '@/components/customer/media-uploader'
 import { PaymentDeferredPanel } from '@/components/customer/payment-deferred-panel'
@@ -23,10 +23,67 @@ function inventory(): CustomerHomesSnapshot {
 function mount(initialIssue?: typeof AIR_CONDITIONING_ISSUES[number]['slug']) { render(<AirConditioningWizard customerId={actor} initialData={inventory()} initialIssue={initialIssue} />) }
 function next() { fireEvent.click(screen.getByRole('button', { name: /^Continuar/ })) }
 function details() { next(); next() }
+function openSchedule() {
+  mount('no_enfria'); details()
+  fireEvent.click(screen.getByRole('radio', { name: 'Hace días' }))
+  next(); fireEvent.click(screen.getByRole('button', { name: 'Elegir horario preferido' }))
+}
 beforeEach(() => { window.sessionStorage.clear(); upload.mockReset(); resumeDraft.mockReset() })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('customer request wizard', () => {
+  it('shows the exact 30-hour boundary and silently removes the day once that window expires', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-11-20T15:00:00Z'))
+    openSchedule()
+    const dates = within(screen.getByRole('radiogroup', { name: 'Día preferido' }))
+    const times = within(screen.getByRole('radiogroup', { name: 'Franja horaria' }))
+
+    fireEvent.click(dates.getByRole('radio', { name: /21 nov/ }))
+    expect(times.getAllByRole('radio').map(option => option.textContent)).toEqual(['18:00 – 20:00'])
+    expect(screen.queryByText(/30 horas|3 días hábiles|anticipación/i)).toBeNull()
+    fireEvent.click(times.getByRole('radio', { name: '18:00 – 20:00' }))
+    const proceed = screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }) as HTMLButtonElement
+    expect(proceed.disabled).toBe(false)
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(dates.queryByRole('radio', { name: /21 nov/ })).toBeNull()
+    expect(times.queryAllByRole('radio')).toHaveLength(0)
+    expect(proceed.disabled).toBe(true)
+    expect(screen.queryByText(/30 horas|3 días hábiles|anticipación/i)).toBeNull()
+  })
+
+  it('sets the custom calendar minimum and hides earlier windows on that date', () => {
+    vi.setSystemTime(new Date('2026-11-20T16:00:00Z'))
+    openSchedule()
+    fireEvent.click(screen.getByRole('radio', { name: 'Otra fecha' }))
+    const date = screen.getByLabelText('Fecha de visita') as HTMLInputElement
+    expect(date.min).toBe('2026-11-22')
+    const times = within(screen.getByRole('radiogroup', { name: 'Franja horaria' }))
+    fireEvent.change(date, { target: { value: '2026-11-21' } })
+    expect(times.queryAllByRole('radio')).toHaveLength(0)
+    fireEvent.change(date, { target: { value: '2026-11-22' } })
+    expect(times.getAllByRole('radio')).toHaveLength(5)
+  })
+
+  it('returns to the calendar without revealing the cutoff if availability changes during preview', async () => {
+    vi.setSystemTime(new Date('2026-11-20T15:00:00Z'))
+    const fetcher = vi.fn(async () => {
+      vi.setSystemTime(new Date('2026-11-20T15:00:00.001Z'))
+      return Response.json({ status: 'unavailable', reason: 'booking_notice_required', message: 'Reservá con anticipación.' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    openSchedule()
+    fireEvent.click(screen.getByRole('radio', { name: /21 nov/ }))
+    fireEvent.click(screen.getByRole('radio', { name: '18:00 – 20:00' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
+
+    expect(await screen.findByRole('heading', { name: '¿Cuándo podrías recibirnos?' })).toBeTruthy()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('radio', { name: /21 nov/ })).toBeNull()
+    expect(screen.queryByText(/anticipación/i)).toBeNull()
+  })
+
   it('adds a photo to the same server draft after reloading a request with saved photos', async () => {
     const retainedId = '10000000-0000-4000-8000-000000000007'
     storeRequestPhotos(actor, { [equipmentId]: [{ intentId: retainedId, name: 'anterior.jpg', bytes: 1024 }] })
@@ -145,14 +202,15 @@ describe('customer request wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Atrás' }))
     expect(screen.getByRole('radio', { name: 'Hace días' }).getAttribute('aria-checked')).toBe('true')
   })
-  it('shows visit context and requires a future date when choosing another day', () => {
+  it('shows visit context and requires a date before offering times for another day', () => {
     mount('no_enfria'); details(); fireEvent.click(screen.getByRole('radio', { name: 'Hace días' })); next()
     fireEvent.click(screen.getByRole('button', { name: 'Elegir horario preferido' }))
     expect(screen.getByText('Dirección de visita')).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: 'Otra fecha' }))
-    fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
+    expect(screen.queryByRole('radio', { name: '10:00 – 12:00' })).toBeNull()
     expect((screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('Fecha de visita'), { target: { value: '2028-01-12' } })
+    fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
     expect((screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }) as HTMLButtonElement).disabled).toBe(false)
   })
   it('asks branch-specific questions again when switching from a fault to planned service', () => {

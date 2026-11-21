@@ -8,7 +8,7 @@ import { estimateTravel } from '@/lib/pricing/travel'
 import { quoteWriter } from '@/lib/pricing/server'
 import { marketplaceConfig } from '@/lib/payments/marketplace-config'
 import { calculateInitialLaborQuote } from './quote'
-import { customerBookingNoticeMessage, earliestCustomerVisitDay } from '@/lib/scheduling/customer-booking-notice'
+import { isCustomerVisitWindowAvailable, visitWindowStartsAt } from '@/lib/scheduling/customer-visit'
 import { requestContextSchema, requestPreviewInputSchema, requestPrepareInputSchema, requestResultSchema,
   previewPayloadSchema, type CustomerRequestResult } from './contracts'
 
@@ -22,6 +22,7 @@ export type CustomerRequestDependencies = {
   now: () => Date
 }
 const reasons: Record<string, string> = {
+  booking_notice_required: 'Ese horario ya no está disponible. Elegí otro.',
   tariffs_unapproved: 'El precio de este servicio necesita una verificación. Todavía no tenés que pagar.',
   initial_scope_unavailable: 'Este servicio necesita una revisión del alcance antes del pago.',
   diagnosis_required: 'Necesitamos revisar la falla para confirmar el alcance del servicio.',
@@ -43,9 +44,6 @@ const reasons: Record<string, string> = {
 }
 function failure(reason: string, status: 'needs_review' | 'unavailable' = 'needs_review'): CustomerRequestResult {
   return { status, reason, message: reasons[reason] ?? 'Necesitamos revisar este servicio antes de habilitar el pago.' }
-}
-function bookingNoticeFailure(now: Date): CustomerRequestResult {
-  return { status: 'unavailable', reason: 'booking_notice_required', message: customerBookingNoticeMessage(now) }
 }
 function assertActor(session: Session) {
   if (session.role !== 'customer' || !session.customerId || !session.userId || !session.sessionId) throw new ApiError('forbidden')
@@ -90,13 +88,13 @@ export function createCustomerRequestService(deps: CustomerRequestDependencies) 
     const actor = assertActor(session)
     const input = requestPreviewInputSchema.parse(rawInput)
     const now = deps.now()
-    if (input.preferredDate < earliestCustomerVisitDay(now)) return bookingNoticeFailure(now)
+    const departureTime = visitWindowStartsAt(input.preferredDate, input.timeWindow)
+    if (!isCustomerVisitWindowAvailable(departureTime, now)) return failure('booking_notice_required', 'unavailable')
     const currentRaw = readResult(await deps.write('read_customer_request_context', { ...actor, p_input: input as Json }))
     const parsed = requestContextSchema.safeParse(currentRaw)
     if (!parsed.success) throw new ApiError('service_unavailable')
     const current = parsed.data
-    if (current.reason === 'booking_notice_required') return bookingNoticeFailure(deps.now())
-    if (current.reason) return failure(current.reason, current.reason === 'no_available_professional' ? 'unavailable' : 'needs_review')
+    if (current.reason) return failure(current.reason, ['no_available_professional', 'booking_notice_required'].includes(current.reason) ? 'unavailable' : 'needs_review')
     const { equipment, address } = current.context
     if (input.issue === 'unknown') return failure('diagnosis_required')
     if (equipment.capacity === null || equipment.technology === 'unknown') return failure('equipment_unknown')
@@ -107,8 +105,6 @@ export function createCustomerRequestService(deps: CustomerRequestDependencies) 
     if (!current.candidates.length) return failure('no_available_professional', 'unavailable')
     let liveMode: boolean
     try { liveMode = deps.mode() } catch (error) { return sellerFailure(error) }
-    const departureTime = `${input.preferredDate}T${input.timeWindow.slice(0, 5)}:00-03:00`
-    if (Date.parse(departureTime) <= now.getTime()) throw new ApiError('invalid_input')
     const access = Object.fromEntries(Object.entries(address.access).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'))
     let lastFailure = failure('no_available_professional', 'unavailable')
     // Keep the server's deterministic eligibility order. A candidate whose
@@ -160,8 +156,11 @@ export function createCustomerRequestService(deps: CustomerRequestDependencies) 
     const checked = previewPayloadSchema.safeParse(snapshot.data.payload)
     if (!checked.success) throw new ApiError('service_unavailable')
     const payload = checked.data
-    if (Date.parse(payload.expiresAt) <= deps.now().getTime()) return { status: 'price_changed', reason: 'quote_expired', message: 'El cálculo venció. Actualizalo antes de pagar.' }
-    if (payload.input.preferredDate < earliestCustomerVisitDay(deps.now())) return bookingNoticeFailure(deps.now())
+    const now = deps.now()
+    if (Date.parse(payload.expiresAt) <= now.getTime()) return { status: 'price_changed', reason: 'quote_expired', message: 'El cálculo venció. Actualizalo antes de pagar.' }
+    if (!isCustomerVisitWindowAvailable(visitWindowStartsAt(payload.input.preferredDate, payload.input.timeWindow), now)) {
+      return failure('booking_notice_required', 'unavailable')
+    }
     try {
       if (deps.mode() !== payload.liveMode) throw new Error('payment_mode_mismatch')
       await deps.seller(payload.professionalId, payload.sellerAccountId, payload.liveMode)

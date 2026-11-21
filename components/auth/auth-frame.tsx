@@ -11,7 +11,9 @@ export function AuthFrame({ eyebrow, title, description, children, variant = 'cu
     <header className="auth-masthead">
       <div className="auth-masthead-inner">
         <div className="auth-identity">
-          <Link href="/" className="auth-brand" aria-label="Lysto, volver al inicio">lysto<span>.</span></Link>
+          <Link href="/" className="auth-brand" aria-label="Lysto, volver al inicio">
+            <Image src="/images/brand/lysto-logo.svg" alt="" width={1360} height={310} />
+          </Link>
           <p>Tu hogar, conectado.</p>
         </div>
         <Image className="auth-room" src="/images/room-architecture.webp" alt="" width={256} height={256} priority sizes="(max-width: 600px) 200px, 240px" />

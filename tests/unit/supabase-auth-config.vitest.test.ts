@@ -15,7 +15,7 @@ describe('Supabase authentication configuration', () => {
     ['email-change.html', 'email-security.jpg']
   ])('uses the branded security email shell in %s', (file, illustration) => {
     const template = readFileSync(join(process.cwd(), 'supabase', 'templates', file), 'utf8')
-    expect(template).toContain('{{ .SiteURL }}/images/email/lysto-logo.png')
+    expect(template).toContain('src="{{ .SiteURL }}/images/email/lysto-logo.png?v=2"')
     expect(template).toContain(`{{ .SiteURL }}/images/email/${illustration}`)
     expect(template).toContain('max-width:640px')
     expect(template).toContain('role="presentation"')

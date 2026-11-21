@@ -43,26 +43,31 @@ function dependencies(value = context()) {
 }
 
 describe('Pedir server preparation boundary', () => {
-  it.each(['2026-10-14', '2026-10-15'])('rejects %s before routing or payment when three weekdays have not elapsed', async preferredDate => {
+  it('rejects a start one millisecond short of thirty hours before routing or payment', async () => {
     const deps = dependencies()
-    const result = await createCustomerRequestService(deps).preview(actor, { ...input, preferredDate })
+    const result = await createCustomerRequestService({
+      ...deps, now: () => new Date('2026-10-13T13:00:00.001Z')
+    }).preview(actor, { ...input, preferredDate: '2026-10-14', timeWindow: '16:00 – 18:00' })
     expect(result).toMatchObject({ status: 'unavailable', reason: 'booking_notice_required' })
-    expect(result.message).toContain('3 días hábiles')
+    expect(result.message).not.toMatch(/días hábiles|30 horas/i)
+    expect(deps.write).not.toHaveBeenCalled()
     expect(deps.seller).not.toHaveBeenCalled()
     expect(deps.travel).not.toHaveBeenCalled()
     expect(deps.saved).toHaveLength(0)
   })
-  it('rechecks notice before committing a preview that crossed Argentina midnight', async () => {
-    const beforeMidnight = new Date('2026-10-14T02:55:00Z')
-    const afterMidnight = new Date('2026-10-14T03:05:00Z')
+  it('accepts a start exactly thirty hours away and rechecks before committing the preview', async () => {
+    const boundary = new Date('2026-10-13T13:00:00Z')
+    const afterBoundary = new Date('2026-10-13T13:00:00.001Z')
     const deps = dependencies()
-    deps.travel.mockResolvedValue({ ...await deps.travel(), measuredAt: beforeMidnight.toISOString() })
-    expect((await createCustomerRequestService({ ...deps, now: () => beforeMidnight }).preview(actor, input)).status).toBe('ready')
+    deps.travel.mockResolvedValue({ ...await deps.travel(), measuredAt: boundary.toISOString() })
+    expect((await createCustomerRequestService({ ...deps, now: () => boundary }).preview(actor, {
+      ...input, preferredDate: '2026-10-14', timeWindow: '16:00 – 18:00'
+    })).status).toBe('ready')
     const payload = deps.saved[0]
     deps.write.mockResolvedValueOnce({ data: { result: null, payload } as never, error: null })
     deps.seller.mockClear()
     deps.write.mockResolvedValueOnce({ data: { status: 'ready', jobId: equipmentId, requestId: equipmentId, quoteId: equipmentId, quote: payload.quote } as never, error: null })
-    const result = await createCustomerRequestService({ ...deps, now: () => afterMidnight }).prepare(actor, { previewId, commandId: userId })
+    const result = await createCustomerRequestService({ ...deps, now: () => afterBoundary }).prepare(actor, { previewId, commandId: userId })
     expect(result).toMatchObject({ status: 'unavailable', reason: 'booking_notice_required' })
     expect(deps.seller).not.toHaveBeenCalled()
     expect(deps.write).not.toHaveBeenCalledWith('prepare_customer_request', expect.anything())

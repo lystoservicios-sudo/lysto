@@ -41,11 +41,8 @@
 
 .brandHeader { display: flex; align-items: center; gap: 16px; min-height: 48px; margin-bottom: 40px; }
 .brandHeader > span { color: var(--access-ink); font-size: 15px; }
-.brand { display: inline-flex; }
-.brand :global(.m-brand) { display: inline-flex; align-items: center; gap: 7px; color: var(--access-blue); font-size: 28px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
-.brand :global(.m-brand) > span { color: var(--access-ink); }
-.brand :global(.m-brand-dot) { color: var(--access-blue); }
-.brand :global(.m-brand) svg { width: 22px; height: 26px; }
+.brand { display: inline-flex; align-items: center; min-width: 0; min-height: 44px; }
+.brand :global(.m-brand) { display: block; width: 136px; max-width: 100%; height: auto; }
 
 .intro { margin-bottom: 28px; }
 .intro h1, .failure h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; outline: none; }

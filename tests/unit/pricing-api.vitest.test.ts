@@ -26,10 +26,10 @@ it('also rejects short-notice customer requests through the older quote endpoint
     method: 'POST', headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' },
     body: JSON.stringify({ issue: 'no_enfria', urgency: 'flexible', propertyType: 'house', access: {},
       address: { street: 'Prueba', number: '123', city: 'CABA', province: 'CABA' },
-      preferredDate: '2026-10-27', timeWindow: '10:00 – 12:00' })
+      preferredDate: '2026-10-26', timeWindow: '16:00 – 18:00' })
   }))
   expect(result.status).toBe(400)
-  expect(await result.json()).toMatchObject({ code: 'booking_notice_required', error: expect.stringContaining('3 días hábiles') })
+  expect(await result.json()).toMatchObject({ code: 'booking_notice_required', error: 'Ese horario ya no está disponible. Elegí otro.' })
   expect(mocks.travel).not.toHaveBeenCalled()
   expect(mocks.rpc).not.toHaveBeenCalled()
 })

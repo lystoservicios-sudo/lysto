@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <path id="lysto-outline" d="M 986.5 594.5
+      C 1008.7 594.5 1026.5 612.4 1026.5 635 V 770
+      C 1026.5 868.4 947.6 947.5 850 947.5 H 481
+      C 383.7 947.5 305 868.5 305 771 V 496
+      C 305 439.5 330.9 392.2 374.3 359.2 L 592 194.9
+      C 639.2 159.2 697 159.2 744.2 194.9 L 991.1 381.2
+      C 1027.1 408.3 1029.4 452.7 999.6 480.4 L 697.8 776.4
+      C 679.7 794.2 649.9 794.8 631.6 777.2 L 514.5 670.5
+      C 497.5 654.1 497.5 627.7 514.9 610.9
+      C 531.9 594.1 557.2 593.7 575.2 609.9 L 665.3 693.2
+      L 927.3 436.5 L 715.4 276
+      C 685.4 253.2 650.5 253.2 620.3 276 L 420.3 427.7
+      C 398.2 444.5 386 469.1 386 496 V 770
+      C 386 823.8 429.5 865.5 483.2 865.5 H 848.3
+      C 901.8 865.5 946 824.2 946 770 V 635
+      C 946 612.4 964.1 594.5 986.5 594.5 Z"/>
+    <linearGradient id="lysto-blue" x1="0" y1="168" x2="0" y2="835" gradientUnits="userSpaceOnUse">
+      <stop offset="0.48" stop-color="#016afa"/>
+      <stop offset="0.78" stop-color="#055dbf"/>
+      <stop offset="1" stop-color="#0251a3"/>
+    </linearGradient>
+    <linearGradient id="lysto-base" x1="340" y1="903" x2="1000" y2="781" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0251a3"/>
+      <stop offset="0.44" stop-color="#008891"/>
+      <stop offset="0.77" stop-color="#00ba50"/>
+      <stop offset="1" stop-color="#28ce20"/>
+    </linearGradient>
+    <linearGradient id="lysto-lime" x1="0" y1="594" x2="0" y2="825" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3bd316"/>
+      <stop offset="1" stop-color="#3bd316" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="lysto-check" x1="545" y1="643" x2="934" y2="515" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0265a6"/>
+      <stop offset="0.21" stop-color="#007c9b"/>
+      <stop offset="0.38" stop-color="#048f98"/>
+      <stop offset="0.59" stop-color="#039eb6"/>
+      <stop offset="0.8" stop-color="#02a1e1"/>
+      <stop offset="1" stop-color="#047bfb"/>
+    </linearGradient>
+    <linearGradient id="lysto-base-fade" x1="0" y1="553" x2="0" y2="770" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="lysto-check-fade" x1="0" y1="434" x2="0" y2="590" gradientUnits="userSpaceOnUse">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="lysto-base-mask" maskUnits="userSpaceOnUse" x="280" y="550" width="780" height="420">
+      <path fill="url(#lysto-base-fade)" d="M280 550H455V817H920V572H1060V970H280Z"/>
+      <path fill="white" d="M927 574H1060V818H927Z"/>
+    </mask>
+    <mask id="lysto-check-mask" maskUnits="userSpaceOnUse" x="460" y="430" width="600" height="390">
+      <path fill="url(#lysto-check-fade)" d="M460 430H1060V580H909V810H460Z"/>
+    </mask>
+    <clipPath id="lysto-tip-clip">
+      <path d="M930 574H1060V825H930Z"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(-266 -158)">
+    <use href="#lysto-outline" fill="url(#lysto-blue)"/>
+    <use href="#lysto-outline" fill="url(#lysto-check)" mask="url(#lysto-check-mask)"/>
+    <use href="#lysto-outline" fill="url(#lysto-base)" mask="url(#lysto-base-mask)"/>
+    <use href="#lysto-outline" fill="url(#lysto-lime)" clip-path="url(#lysto-tip-clip)"/>
+  </g>
+</svg>

@@ -9,7 +9,6 @@ import {
 import { ApiError, apiErrorResponse, privateJson } from '../http/api-error'
 import type { Database } from '../supabase/database.types'
 import { defaultQuotePolicy, quotePolicySchema } from './service-quote'
-import { customerBookingNoticeMessage } from '@/lib/scheduling/customer-booking-notice'
 
 export async function getPricingSession() {
   return requireSession()
@@ -44,7 +43,7 @@ export function pricingError(error: unknown) {
     )
   if (code === 'unauthorized' || code === 'forbidden') return apiErrorResponse(new ApiError(code))
   const messages: Record<string, string> = {
-    booking_notice_required: customerBookingNoticeMessage(),
+    booking_notice_required: 'Ese horario ya no está disponible. Elegí otro.',
     new_requests_paused: 'Por el momento coordinamos las nuevas solicitudes desde Contacto.',
     routing_not_configured: 'El cálculo de traslado todavía no está configurado.',
     quote_storage_not_configured: 'El guardado de presupuestos todavía no está configurado.',

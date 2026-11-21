@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import type { CustomerRequestResult } from '@/lib/customer-requests/contracts'
 import type { RequestDraft } from './request-draft'
-import { earliestCustomerVisitDay } from '@/lib/scheduling/customer-booking-notice'
+import { getCustomerVisitDates } from '@/lib/scheduling/customer-visit'
 export { argentinaDay } from '@/lib/scheduling/customer-booking-notice'
 
 export type RequestPreview = Omit<CustomerRequestResult, 'status'> & { status: 'ready' | 'needs_review' | 'unavailable' }
@@ -62,7 +62,8 @@ export function clearPendingPayment(actor: string) {
   try { window.sessionStorage.removeItem(key(actor, 'payment')) } catch { /* Exact replay remains safe. */ }
 }
 export function futureVisitDays(now = new Date(), count = 4) {
-  const firstDay = new Date(`${earliestCustomerVisitDay(now)}T12:00:00Z`)
+  const { earliestDate } = getCustomerVisitDates(now)
+  const firstDay = new Date(`${earliestDate}T12:00:00Z`)
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(firstDay.getTime() + index * 86400000)
     return { value: date.toISOString().slice(0, 10), label: new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'short', day: 'numeric', month: 'short' }).format(date) }

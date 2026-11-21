@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { z } from 'zod'
 import { PaymentReturn } from '@/components/payments/payment-return'
@@ -38,7 +39,9 @@ export default async function PaymentResultPage({ params, searchParams }: {
   return (
     <main className="min-h-dvh bg-slate-50 px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-xl">
-        <Link href="/" className="inline-flex min-h-11 items-center text-2xl font-black tracking-tight text-lysto-blue" aria-label="Lysto, página principal">Lysto</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center" aria-label="Lysto, página principal">
+          <Image src="/images/brand/lysto-logo.svg" alt="" width={1360} height={310} className="h-auto w-36" />
+        </Link>
         {z.string().uuid().safeParse(checkoutId).success ? <PaymentReturn key={checkoutId} checkoutId={checkoutId} returnToken={returnToken} initialResult={initialResult} /> : (
           <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6">
             <h1 className="text-2xl font-bold text-slate-950">Revisemos tu pago</h1>

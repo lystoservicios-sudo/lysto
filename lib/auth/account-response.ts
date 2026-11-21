@@ -72,7 +72,9 @@ function accountPage(title: string, message: string, actions: string, status: nu
       <header class="confirmation-banner">
         <div class="confirmation-banner-inner">
           <div class="confirmation-identity">
-            <a class="confirmation-brand" href="/" aria-label="Lysto, volver al inicio">lysto<span>.</span></a>
+            <a class="confirmation-brand" href="/" aria-label="Lysto, volver al inicio">
+              <img src="/images/brand/lysto-logo.svg" alt="" width="1360" height="310">
+            </a>
             <p>Tu hogar, conectado.</p>
           </div>
           <img src="/images/room-architecture.webp" alt="" width="240" height="236" decoding="async">

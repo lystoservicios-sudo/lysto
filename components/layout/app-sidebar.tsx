@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -58,17 +59,18 @@ function Brand({ compact = false }: { compact?: boolean }) {
       href="/"
       aria-label="Lysto, inicio"
       className={cn(
-        'flex min-w-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
-        compact ? 'justify-center' : 'gap-3'
+        'flex min-h-11 min-w-0 justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
+        compact ? 'items-center' : 'flex-col'
       )}
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[0.65rem] bg-blue-600 text-sm font-black text-white">
-        L
-      </span>
-      <span className={cn('min-w-0', compact && 'sr-only')}>
-        <span className="block truncate text-base font-extrabold tracking-[-0.02em] text-slate-950">Lysto</span>
-        <span className="block truncate text-xs font-medium text-slate-500">Servicio técnico</span>
-      </span>
+      {compact ? (
+        <Image src="/images/brand/lysto-mark.svg" alt="" width={800} height={800} className="h-8 w-8" />
+      ) : (
+        <>
+          <Image src="/images/brand/lysto-logo.svg" alt="" width={1360} height={310} className="h-auto w-32" />
+          <span className="truncate text-xs font-medium text-slate-500">Servicio técnico</span>
+        </>
+      )}
     </Link>
   )
 }
