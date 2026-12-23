@@ -37,14 +37,19 @@ async function geocodeAddress(address: string, apiKey: string, fetcher: typeof f
   // A second name-only lookup can drop its census locality or select a namesake.
   const addresses = selectedAddress ? [selectedAddress]
     : await georefAddresses({ kind: 'address', query: parts[0], ...(provinceId ? { provinceId } : {}), ...(city ? { city } : {}) }, fetcher)
-  const matches = addresses.filter(a => String(a.altura.valor) === house[2] && streetName(a.calle.nombre ?? '') === streetName(house[1]) &&
-    (national ? Boolean(findArgentineProvince(a.provincia.id)) : ['02', '06'].includes(a.provincia.id)) && (!provinceId || a.provincia.id === provinceId) &&
-    (!city || normalize(a.localidad.nombre) === normalize(city)))
+  const sameHouse = addresses.filter(a => String(a.altura.valor) === house[2] && streetName(a.calle.nombre ?? '') === streetName(house[1]) &&
+    (national ? Boolean(findArgentineProvince(a.provincia.id)) : ['02', '06'].includes(a.provincia.id)) && (!provinceId || a.provincia.id === provinceId))
+  const matches = sameHouse.filter(a => !city || normalize(a.localidad.nombre) === normalize(city))
   const candidates = matches.filter(a => a.ubicacion.lat !== null && a.ubicacion.lon !== null)
   // Bridge an official finer locality to its own census record only. Never
   // merge textual city aliases or select a precise address in another locality.
-  const censusIdentities = new Set(matches.map(a => `${a.provincia.id}:${a.localidad_censal.id}`))
-  const anchor = matches[0]
+  // A saved census name (Quilmes) may only return a finer locality
+  // (Quilmes Oeste). Use its census ID to look up the requested name.
+  // The suburb's own coordinate never enters the set of candidate points.
+  const anchors = !matches.length && !selectedAddress && city && provinceId
+    ? sameHouse.filter(a => normalize(a.localidad_censal.nombre) === normalize(city)) : matches
+  const censusIdentities = new Set(anchors.map(a => `${a.provincia.id}:${a.localidad_censal.id}`))
+  const anchor = anchors[0]
   if (!candidates.length && anchor && censusIdentities.size === 1 && anchor.localidad.id !== anchor.localidad_censal.id) {
     try { candidates.push(...await georefCensusAddressPoints(anchor, fetcher)) }
     catch { console.warn('georef_census_lookup_unavailable') }

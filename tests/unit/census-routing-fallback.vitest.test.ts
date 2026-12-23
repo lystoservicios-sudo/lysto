@@ -23,6 +23,18 @@ function provider(census: unknown[] = [localityWithoutPoint, censusAddressPoint]
 afterEach(() => vi.restoreAllMocks())
 
 describe('exact official census house-number routing fallback', () => {
+  it('routes a saved census name using its official point, never a suburb returned by locality search', async () => {
+    const suburb = { ...localityWithoutPoint, ubicacion: { lat: -34.7, lon: -58.2 } }
+    const fetcher = provider([suburb, censusAddressPoint], [suburb])
+    const result = await geocodeRoutingAddress('CALLE 23 5871, Berazategui, Buenos Aires, Argentina', 'fixture-provider', fetcher)
+    expect(result).toMatchObject({ formattedAddress: censusAddressPoint.nomenclatura,
+      latitude: censusAddressPoint.ubicacion.lat, longitude: censusAddressPoint.ubicacion.lon })
+  })
+  it('never uses a suburb as the missing point of a saved census name', async () => {
+    const suburb = { ...localityWithoutPoint, ubicacion: { lat: -34.7, lon: -58.2 } }
+    await expect(geocodeRoutingAddress('CALLE 23 5871, Berazategui, Buenos Aires, Argentina', 'fixture-provider',
+      provider([suburb], [suburb]))).rejects.toThrow('address_ambiguous')
+  })
   it('routes the observed locality-without-point through its unique official census address point', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const fetcher = provider()
