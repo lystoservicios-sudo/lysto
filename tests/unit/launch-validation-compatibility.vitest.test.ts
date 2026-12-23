@@ -14,8 +14,8 @@ describe('patched validation compatibility', () => {
     const fetcher = vi.fn(async () => Response.json({ features: [{
       geometry: { type: 'Point', coordinates: [-58.397, -34.622] },
       properties: {
-        label: 'Pavón 2012, CABA', layer: 'address', housenumber: '2012', street: 'Pavón',
-        country_a: 'ARG', region_a: 'C', confidence: 1, accuracy: 'point', match_type: 'exact'
+        type: 'house', housenumber: '2012', street: 'Pavón',
+        countrycode: 'AR', state: 'Ciudad Autónoma de Buenos Aires'
       }
     }] }))
     await expect(geocodeOpenRouteAddress('Pavón 2012, CABA, Argentina', 'synthetic-key', fetcher))
