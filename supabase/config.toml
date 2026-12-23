@@ -9,7 +9,8 @@ max_rows = 1000
 
 [db]
 port = 55322
-major_version = 15
+# Match hosted Postgres. The job_extras migration uses ALTER COLUMN SET EXPRESSION.
+major_version = 17
 
 [studio]
 enabled = true
