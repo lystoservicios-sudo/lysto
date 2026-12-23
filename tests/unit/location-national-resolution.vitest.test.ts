@@ -61,6 +61,20 @@ describe('verified national addresses without expanding commercial coverage', ()
     await expect(resolveArgentineAddress(selection(), { orsApiKey: 'fixture', orsFetcher })).rejects.toThrow('ors_geocoding_http_503')
     expect(orsFetcher).toHaveBeenCalledTimes(1)
   })
+  it.each([401, 403, 400, 502, 200])('keeps a verified selection when the extra address lookup fails (%s)', async status => {
+    state.georef.mockResolvedValue([official()])
+    const orsFetcher = vi.fn(async () => Response.json({ error: 'unavailable' }, { status }))
+    await expect(resolveArgentineAddress(selection(), { orsApiKey: 'fixture', orsFetcher })).resolves.toMatchObject({
+      source: 'georef', precision: 'range_interpolated', latitude: locations[0].lat, longitude: locations[0].lon
+    })
+    expect(orsFetcher).toHaveBeenCalledTimes(1)
+  })
+  it('keeps a verified selection on a network failure and requires coordinates for that fallback', async () => {
+    const orsFetcher = vi.fn(async () => { throw new TypeError('fetch failed') })
+    state.georef.mockResolvedValueOnce([official()]).mockResolvedValueOnce([official(locations[0], false)])
+    await expect(resolveArgentineAddress(selection(), { orsApiKey: 'fixture', orsFetcher })).resolves.toMatchObject({ source: 'georef' })
+    await expect(resolveArgentineAddress(selection(), { orsApiKey: 'fixture', orsFetcher })).rejects.toThrow('fetch failed')
+  })
 
   it('resolves GRL and General to the same street without dropping the actual name', async () => {
     const record = official(locations[0], false)

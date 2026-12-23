@@ -10,11 +10,18 @@ async function geocodeAddress(address: string, apiKey: string, fetcher: typeof f
   const geocode = national ? geocodeArgentineOpenRouteAddress : geocodeOpenRouteAddress
   try { return { ...await geocode(address, apiKey, fetcher), coordinateSource: 'openrouteservice' as const } }
   catch (error) {
-    // A temporary outage does not invalidate an already verified GeoRef
-    // house number. Never suppress rejected credentials or invent a point.
-    const temporary = error instanceof Error && (error.name === 'TimeoutError' || /^ors_geocoding_http_(429|5\d\d)$/.test(error.message))
-    if (temporary && selectedAddress && selectedAddress.ubicacion.lat !== null && selectedAddress.ubicacion.lon !== null) {
-      console.warn('ors_geocoding_temporarily_unavailable')
+    // Registration has already revalidated the selected house number with
+    // GeoRef. Losing the supplementary geocoder need not discard that point.
+    // A route calculation still needs its provider and must surface failures.
+    const cause = error instanceof Error ? error.message : ''
+    const temporary = error instanceof Error && (error.name === 'TimeoutError' || /^ors_geocoding_http_(429|5\d\d)$/.test(cause))
+    const lookupFailed = /^ors_geocoding_http_4\d\d$/.test(cause) || cause === 'geocoding_invalid_response' ||
+      (error instanceof TypeError && cause === 'fetch failed')
+    if ((temporary || (national && lookupFailed)) && selectedAddress &&
+        selectedAddress.ubicacion.lat !== null && selectedAddress.ubicacion.lon !== null) {
+      console.warn('ors_geocoding_unavailable', {
+        reason: /^ors_geocoding_http_\d{3}$/.test(cause) ? cause : cause === 'geocoding_invalid_response' ? 'invalid_response' : 'transport'
+      })
     } else if (!(error instanceof Error) || error.message !== 'address_ambiguous') throw error
   }
   // Pelias may return only a city centroid in Argentina. GeoRef supplies official
