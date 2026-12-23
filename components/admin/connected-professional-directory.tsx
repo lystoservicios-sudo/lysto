@@ -61,11 +61,11 @@ export function ConnectedProfessionalDirectory({
         }
       >
         <p>
-          {page.total} profesionales · {page.items.length} mostrados
+          {page.total} {page.total === 1 ? 'profesional' : 'profesionales'} · {visible.length} {visible.length === 1 ? 'mostrado' : 'mostrados'}
         </p>
         <div className="mb-4 flex flex-wrap gap-3">
-          <label>Buscar profesionales
-            <input className="ml-2 rounded border p-2" type="search" value={query}
+          <label className="min-w-0">Buscar profesionales
+            <input className="block w-full min-w-0 rounded border p-2" type="search" value={query}
               onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, correo o especialidad" />
           </label>
           <label>Estado
@@ -84,8 +84,8 @@ export function ConnectedProfessionalDirectory({
         </div>
         {!page.items.length && <p>Todavía no hay profesionales registrados.</p>}
         {page.items.length > 0 && !visible.length && <p>No hay profesionales cargados con estos filtros.</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
+        <div>
+          <table className="adm-table adm-professional-directory" aria-label="Directorio profesional">
             <thead>
               <tr>
                 <th>Profesional</th>
@@ -100,20 +100,19 @@ export function ConnectedProfessionalDirectory({
             <tbody>
               {visible.map((person) => (
                 <tr key={person.id}>
-                  <td className="p-3">
-                    {person.firstName} {person.lastName}
-                    <br />
+                  <td data-label="Profesional">
+                    <strong>{person.firstName} {person.lastName}</strong>
                     {person.email}
                   </td>
-                  <td>{person.specialtySlug?.replaceAll('_', ' ') || 'Por definir'}</td>
-                  <td>{person.status === 'approved' ? 'Activo' : 'Inactivo'}</td>
-                  <td>{professionalStatusLabels[person.status]}</td>
-                  <td>
+                  <td data-label="Especialidad">{person.specialtySlug?.replaceAll('_', ' ') || 'Por definir'}</td>
+                  <td data-label="Cuenta">{person.status === 'approved' ? 'Activo' : 'Inactivo'}</td>
+                  <td data-label="Revisión">{professionalStatusLabels[person.status]}</td>
+                  <td data-label="Habilitación vigente">
                     {person.source === 'invitation' ? 'Registro sin completar' : person.eligible ? 'Documentación vigente' : 'Documentación pendiente'}
                   </td>
-                  <td>{(person.readyForNewWork ?? person.eligible) ? 'Puede recibir' : 'No puede recibir'}</td>
-                  <td>
-                    <Link className="underline" href={'/admin/profesionales/' + person.id}>
+                  <td data-label="Trabajos nuevos">{(person.readyForNewWork ?? person.eligible) ? 'Puede recibir' : 'No puede recibir'}</td>
+                  <td data-label="Expediente">
+                    <Link className="adm-button adm-button-secondary" href={'/admin/profesionales/' + person.id}>
                       Ver perfil
                     </Link>
                   </td>

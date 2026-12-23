@@ -71,6 +71,7 @@ it('shows invited and active professionals in the same directory with only the a
   expect(screen.getByRole('row', { name: /Ana Pérez/ }).textContent).toContain('Invitado')
   expect(screen.getByRole('row', { name: /Juan Díaz/ }).textContent).toContain('Puede recibir')
   fireEvent.change(screen.getByLabelText('Buscar profesionales'), { target: { value: 'ana@' } })
+  expect(screen.getByText('2 profesionales · 1 mostrado')).toBeTruthy()
   expect(screen.getByRole('row', { name: /Ana Pérez/ })).toBeTruthy()
   expect(screen.queryByRole('row', { name: /Juan Díaz/ })).toBeNull()
 })

@@ -154,6 +154,11 @@ test('administration provisions an invited identity without exposing credentials
     const profileLink = invitedRow.getByRole('link', { name: 'Ver perfil', exact: true })
     const profilePath = await profileLink.getAttribute('href')
     expect(profilePath).toMatch(/^\/admin\/profesionales\/[a-f0-9-]{36}$/)
+    // The last column used to sit outside the mobile viewport in a nested scroller.
+    await expect.poll(() => profileLink.evaluate(link => {
+      const rect = link.getBoundingClientRect()
+      return rect.left >= 0 && rect.right <= window.innerWidth && rect.height >= 44
+    })).toBe(true)
     // Wait for the actual navigation before asserting data on the next screen.
     // Keep the content assertions and the global timeouts unchanged.
     await Promise.all([

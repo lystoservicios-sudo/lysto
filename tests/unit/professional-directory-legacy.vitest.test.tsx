@@ -15,4 +15,8 @@ it('shows existing approved professionals as eligible before the readiness migra
     }], total: 1, nextCursor: null
   }} />)
   expect(screen.getByRole('row', { name: /Ana Pérez/ }).textContent).toContain('Puede recibir')
+  const link = screen.getByRole('link', { name: 'Ver perfil' })
+  expect(link.closest('td')?.getAttribute('data-label')).toBe('Expediente')
+  expect(link.closest('table')?.classList.contains('adm-table')).toBe(true)
+  expect(link.getAttribute('href')).toBe('/admin/profesionales/96000000-0000-4000-8000-000000000001')
 })

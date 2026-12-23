@@ -15,3 +15,6 @@
 @media(max-width:767px){.adm-metric{padding:13px}.adm-metric small{display:none}.adm-metric strong{font-size:1.4rem}.adm-page-header p{font-size:.8125rem}.adm-table-toolbar .adm-search input{font-size:.8125rem}.adm-panel-heading>.adm-button{flex-shrink:0}.adm-back{min-height:44px}.adm-metrics{gap:10px}.admin-workspace input,.admin-workspace select,.admin-workspace textarea{font-size:1rem}.adm-table th,.adm-table td{font-size:.8125rem}}
 
 .adm-form fieldset{display:flex;flex-direction:column;gap:18px;margin-top:24px;min-width:0}.adm-form legend{font-weight:600;margin-bottom:12px}.adm-form fieldset>p{font-size:.8125rem;color:#64748b}.adm-audit-records{display:flex;flex-direction:column;gap:24px}.adm-audit-record{border-bottom:1px solid var(--adm-border);padding-bottom:20px;min-width:0}.adm-audit-record h3{overflow-wrap:anywhere;margin-bottom:16px}.adm-audit-record:last-child{border-bottom:0}
+.adm-professional-directory th{white-space:normal;overflow-wrap:anywhere}
+.adm-professional-directory .adm-button{min-height:44px}
+@media(min-width:1051px){.adm-professional-directory td,.adm-professional-directory th{padding-inline:8px}}
