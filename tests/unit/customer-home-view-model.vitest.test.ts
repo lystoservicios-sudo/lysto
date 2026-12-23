@@ -151,7 +151,7 @@ describe('customer home selector', () => {
 
     expect(model.activity[0]).toMatchObject({
       kind: 'progress',
-      action: { label: 'Ver presupuesto', href: '/app/presupuestos#presupuesto-quote-review' }
+      action: { label: 'Ver presupuesto', href: '/app/presupuestos?presupuesto=quote-review' }
     })
   })
 
@@ -174,8 +174,19 @@ describe('customer home selector', () => {
 
     expect(model.activity[0]).toMatchObject({
       kind: 'decision',
-      action: { label: 'Revisar presupuesto', href: '/app/presupuestos#presupuesto-quote-ready' }
+      action: { label: 'Revisar presupuesto', href: '/app/presupuestos?presupuesto=quote-ready' }
     })
+  })
+
+  it('labels a simulated visit clearly on the home page', () => {
+    const model = buildCustomerHomeViewModel(source({
+      jobs: ready([{ ...autoJob, requestStatus: 'payment_approved', visit: {
+        startsAt: '2026-10-15T15:00:00Z', endsAt: '2026-10-15T17:00:00Z',
+        timezone: 'America/Argentina/Buenos_Aires', professionalName: 'Ana'
+      } }]),
+      checkouts: ready([{ jobId: autoJob.id, status: 'approved', extraId: null, liveMode: false }])
+    }))
+    expect(model.activity[0].eyebrow).toBe('Visita de prueba')
   })
 
   it('shows only a confirmed visit with its real date, window and professional', () => {
@@ -211,7 +222,16 @@ describe('customer home selector', () => {
     })
   })
 
-  it('offers payment only after professional acceptance and before approval', () => {
+  it('asks for review before an administrative request can be paid', () => {
+    const model = buildCustomerHomeViewModel(source({
+      jobs: ready([{ ...autoJob, contractSource: null, requestStatus: 'assigned' }]),
+      checkouts: ready([{ jobId: autoJob.id, status: null, extraId: null, quoteAccepted: false }])
+    }))
+    expect(model.activity[0].action?.label).toBe('Revisar servicio')
+    expect(model.activity[0].eyebrow).not.toBe('Pago habilitado')
+  })
+
+  it('offers payment for a confirmed job before approval', () => {
     const model = buildCustomerHomeViewModel(
       source({
         jobs: ready([
@@ -322,7 +342,7 @@ describe('customer home selector', () => {
 
     expect(model.activity.find((item) => item.kind === 'maintenance')).toMatchObject({
       kind: 'maintenance',
-      action: { label: 'Ver caso', href: '/app/garantias' }
+      action: { label: 'Ver caso', href: '/app/ayuda/consultas/case-1' }
     })
   })
 
@@ -337,7 +357,7 @@ describe('customer home selector', () => {
         ])
       })
     )
-    expect(model.activity[0]).toMatchObject({ kind: 'decision', action: { label: 'Ver caso', href: '/app/garantias' } })
+    expect(model.activity[0]).toMatchObject({ kind: 'decision', action: { label: 'Ver caso', href: '/app/ayuda/consultas/case-waiting' } })
   })
 
   it('summarizes an owned equipment record without inventing care dates', () => {

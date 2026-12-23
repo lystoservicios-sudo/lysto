@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session } from '@/lib/auth/session'
 
 const mocks = vi.hoisted(() => ({
-  profile: vi.fn(), addresses: vi.fn(), equipment: vi.fn(), requests: vi.fn(),
+  payments: vi.fn(), profile: vi.fn(), addresses: vi.fn(), equipment: vi.fn(), requests: vi.fn(),
   jobs: vi.fn(), completedJob: vi.fn(), maintenance: vi.fn(), support: vi.fn()
 }))
+vi.mock('@/lib/customer-more/payments', () => ({ listCustomerInitialPayments: mocks.payments }))
 vi.mock('@/lib/customer-assets/service', () => ({
   readCustomerProfile: mocks.profile,
   listCustomerAddresses: mocks.addresses,
@@ -45,14 +46,16 @@ const from = vi.fn((table: string) => {
   }
   return query
 })
+const rpc = vi.fn()
 const session = {
-  client: { from }, userId: 'user-owner', profileId: 'profile-owner',
+  client: { from, rpc }, userId: 'user-owner', profileId: 'profile-owner',
   customerId: 'customer-owner', role: 'customer', permissions: [],
   sessionId: 'session-owner', assuranceLevel: 'aal1'
 } as unknown as Session
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.payments.mockResolvedValue([])
   mocks.profile.mockResolvedValue({ id: session.profileId, firstName: 'Cliente' })
   mocks.addresses.mockResolvedValue({ items: [], total: 1, nextCursor: null })
   mocks.equipment.mockResolvedValue({ items: [equipment], total: 1, nextCursor: null })
@@ -64,6 +67,19 @@ beforeEach(() => {
 })
 
 describe('customer home loader summaries', () => {
+  it('reads payment for the visible job even when RLS hides the managed checkout', async () => {
+    mocks.jobs.mockResolvedValue({ items: [{ ...completedJob, status: 'confirmed', createdAt: now }] })
+    mocks.payments.mockResolvedValue([{ jobId: completedJob.id, status: 'approved', extraId: null }])
+    rpc.mockResolvedValueOnce({ error: null, data: {
+      startsAt: '2026-10-14T15:00:00Z', endsAt: '2026-10-14T17:00:00Z',
+      timezone: 'America/Argentina/Buenos_Aires', professionalName: 'Ana Pérez', confirmed: true
+    } })
+    const model = await loadCustomerHome(session, now)
+    expect(model.activity[0]).toMatchObject({ kind: 'visit', professionalName: 'Ana Pérez' })
+    expect(mocks.payments).toHaveBeenCalledWith(expect.anything(), [completedJob.id])
+    expect(from).not.toHaveBeenCalledWith('marketplace_checkouts')
+  })
+
   it('preserves automatic contract expiry and avoids loading a visit for it', async () => {
     mocks.jobs.mockResolvedValue({ items: [{ ...completedJob, status: 'confirmed',
       contractSource: 'automatic_customer_request', requestStatus: 'expired', createdAt: now }], total: 1, nextCursor: null })

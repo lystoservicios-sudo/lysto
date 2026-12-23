@@ -3,6 +3,10 @@ import Link from 'next/link'
 import type { OperatorQueueItem } from '@/lib/operations/queue-service'
 import { Header, Metrics, Panel } from './admin-ui'
 
+const localDateTime = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires'
+})
+
 export function OperationsDashboard({
   queue,
   nextHref
@@ -10,8 +14,9 @@ export function OperationsDashboard({
   queue: { items: OperatorQueueItem[]; total: number }
   nextHref?: string
 }) {
+  const now = Date.now()
   const overdue = queue.items.filter(
-    (item) => item.dueAt && item.dueAt < new Date().toISOString()
+    (item) => item.dueAt && Date.parse(item.dueAt) < now
   ).length
   const high = queue.items.filter((item) => ['high', 'critical'].includes(item.priority)).length
   return (
@@ -24,7 +29,7 @@ export function OperationsDashboard({
         items={[
           { label: 'Pendientes', value: queue.total, detail: 'Solicitudes, trabajos y soporte' },
           { label: 'Prioridad alta', value: high, detail: 'En la página actual' },
-          { label: 'SLA vencido', value: overdue, detail: 'Requiere atención' },
+          { label: 'SLA vencido', value: overdue, detail: 'En la página actual' },
           {
             label: 'Sin responsable',
             value: queue.items.filter((item) => !item.assignedTo).length,
@@ -47,7 +52,7 @@ export function OperationsDashboard({
                 <small>
                   {item.priority} ·{' '}
                   {item.dueAt
-                    ? `vence ${new Date(item.dueAt).toLocaleString('es-AR')}`
+                    ? `vence ${localDateTime.format(new Date(item.dueAt))}`
                     : 'sin vencimiento'}{' '}
                   · {item.assignedTo ? 'responsable asignado' : 'sin responsable'}
                 </small>
@@ -102,7 +107,7 @@ export function LiveRecords({
                 <strong>{row.nickname ?? row.id}</strong>
                 <p>{row.status ?? 'Registrado'}</p>
                 {row.createdAt ? (
-                  <small>{new Date(row.createdAt).toLocaleString('es-AR')}</small>
+                  <small>{localDateTime.format(new Date(row.createdAt))}</small>
                 ) : null}
               </div>
               {href ? <Link href={href(row.id)}>Abrir</Link> : null}

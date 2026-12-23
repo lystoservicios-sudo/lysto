@@ -65,6 +65,24 @@ describe('administrative UI', () => {
     expect(canAccessAdminModule('configuracion', ['owner'])).toBe(true)
   })
 
+  it('hides the operations queue report from finance-only operators', () => {
+    expect(canAccessAdminModule('reportes', ['finance'])).toBe(false)
+    expect(canAccessAdminModule('reportes', ['operations'])).toBe(true)
+  })
+
+  it('counts deadlines by instant and displays times in Buenos Aires', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-10-16T15:00:00Z'))
+      const upcoming = { ...queue.items[0], dueAt: '2026-10-16T13:30:00-03:00' }
+      render(<OperationsDashboard queue={{ items: [upcoming], total: 1 }} />)
+      expect(screen.getByText('SLA vencido').parentElement?.querySelector('strong')?.textContent).toBe('0')
+      expect(screen.getByText(/vence .*13:30/)).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('only exposes permitted tools in the workspace', () => {
     render(
       <AdminWorkspace permissions={['operations']}>

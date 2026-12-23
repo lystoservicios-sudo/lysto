@@ -80,7 +80,7 @@ export async function adminCustomers(session: Session, input: unknown = {}) {
   const profiles = selected.length
     ? await session.client
         .from('profiles')
-        .select('id,first_name,last_name,email,phone')
+        .select('id,first_name,last_name')
         .in(
           'id',
           selected.map((item) => item.profile_id)
@@ -88,11 +88,15 @@ export async function adminCustomers(session: Session, input: unknown = {}) {
     : { data: [], error: null }
   if (profiles.error || !profiles.data) throw new ApiError('service_unavailable')
   const byId = new Map(profiles.data.map((item) => [item.id, item]))
-  const items = selected.map((item) => ({
-    id: item.id,
-    createdAt: item.created_at,
-    ...byId.get(item.profile_id)
-  }))
+  const items = selected.map((item) => {
+    const profile = byId.get(item.profile_id)
+    // Both the detail page and the cursor use customer_profiles.id, not profiles.id.
+    return {
+      id: item.id,
+      createdAt: item.created_at,
+      nickname: [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim() || undefined
+    }
+  })
   const last = items.at(-1)
   return {
     items,

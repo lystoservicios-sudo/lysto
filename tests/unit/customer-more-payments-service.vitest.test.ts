@@ -3,7 +3,7 @@ import type { Session } from '@/lib/auth/session'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock('@/lib/payments/marketplace-db', () => ({ paymentDatabase: () => ({ query }) }))
-import { countPendingCustomerPayments, listCustomerPayments, readCustomerPaymentDetail, readCustomerPaymentRecord, readCustomerRefund, readCustomerPaymentResult } from '@/lib/customer-more/payments'
+import { listCustomerInitialPayments, countPendingCustomerPayments, listCustomerPayments, readCustomerPaymentDetail, readCustomerPaymentRecord, readCustomerRefund, readCustomerPaymentResult } from '@/lib/customer-more/payments'
 
 const customerId = 'fa55ddc2-4ed5-4c39-adf6-c73d95708b95'
 const jobId = 'd046d214-fb6d-48ab-81c0-7a7f0e630d48'
@@ -51,6 +51,28 @@ describe('customer payment read boundaries', () => {
       await expect(readCustomerPaymentDetail(value as Session, jobId)).rejects.toMatchObject({ code: 'forbidden' })
     }
     expect(query).not.toHaveBeenCalled()
+  })
+
+  it('reads only the initial payment and consent for the requested owned jobs', async () => {
+    query.mockResolvedValue({ rows: [{ job_id: jobId, status: 'approved', quote_accepted: true, live_mode: false }] })
+    expect(await listCustomerInitialPayments(session, [jobId])).toEqual([
+      { jobId, extraId: null, status: 'approved', quoteAccepted: true, liveMode: false }
+    ])
+    const [sql, params] = query.mock.calls[0]
+    expect(params).toEqual([customerId, [jobId]])
+    for (const alias of ['j', 'c', 'r', 'q']) expect(sql).toContain(`${alias}.customer_id=$1::uuid`)
+    expect(sql).toContain('c.extra_id is null')
+    expect(sql).toContain('q.accepted_at is not null')
+    expect(sql).not.toMatch(/marketplace_fee|professional_amount|access_token|seller_account_id|review_reason|select\s+\*/i)
+  })
+
+  it('never interprets a missing job as an unpaid service', async () => {
+    await expect(listCustomerInitialPayments({ ...session, role: 'admin' }, [jobId]))
+      .rejects.toMatchObject({ code: 'forbidden' })
+    expect(await listCustomerInitialPayments(session, [])).toEqual([])
+    expect(query).not.toHaveBeenCalled()
+    query.mockResolvedValue({ rows: [] })
+    await expect(listCustomerInitialPayments(session, [jobId])).rejects.toMatchObject({ code: 'service_unavailable' })
   })
 
   it('paginates with bound inputs and an explicit owner predicate, never a provider call', async () => {

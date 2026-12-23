@@ -60,7 +60,9 @@ export type CustomerServiceQuoteSource = {
 export type CustomerServiceCheckoutSource = {
   jobId: string
   extraId: string | null
-  status: string
+  status: string | null
+  quoteAccepted?: boolean
+  liveMode?: boolean | null
 }
 export type CustomerServiceProjectionSource = {
   request: CustomerServiceRequestSource
@@ -75,11 +77,12 @@ export type CustomerServiceProjectionSource = {
 export function customerInitialPaymentState(
   checkouts: readonly CustomerServiceCheckoutSource[],
   jobId: string
-): 'approved' | 'payable' | 'follow_up' | 'unknown' {
+): 'approved' | 'payable' | 'follow_up' | 'unknown' | 'review_service' {
   const initial = checkouts.filter((checkout) => checkout.jobId === jobId && checkout.extraId === null)
   if (initial.length > 1) return 'unknown'
   const status = initial[0]?.status
   if (status === 'approved') return 'approved'
+  if (status === null && initial[0].quoteAccepted === false) return 'review_service'
   if (!status || ['creating', 'ready', 'rejected', 'cancelled'].includes(status)) return 'payable'
   // in_process, pending, review, refunds, charged_back and unknown states require consultation.
   return 'follow_up'
@@ -153,6 +156,7 @@ export function buildCustomerServiceSummary(
     summary.action!.label = 'Revisar diagnóstico'
     summary.description = 'El diagnóstico o los adicionales requieren tu decisión.'
   } else if (job.status === 'confirmed') {
+    const testPayment = source.checkouts?.some(row => row.jobId === job.id && row.extraId === null && row.liveMode === false)
     const payment = customerInitialPaymentState(source.checkouts ?? [], job.id)
     if (source.paymentState === 'error') {
       summary.statusLabel = 'Estado del pago por consultar'
@@ -162,6 +166,11 @@ export function buildCustomerServiceSummary(
       summary.statusLabel = 'Estado del pago por consultar'
       summary.action!.label = 'Consultar pago'
       summary.description = 'La información del pago requiere revisión. No vuelvas a pagar hasta que se confirme su estado.'
+    } else if (payment === 'review_service') {
+      summary.phase = 'attention'
+      summary.statusLabel = 'Servicio para revisar'
+      summary.action!.label = 'Revisar servicio'
+      summary.description = 'Revisá el alcance, el horario y el importe antes de confirmar.'
     } else if (payment !== 'approved') {
       summary.phase = 'attention'
       const consultation = payment === 'follow_up'
@@ -169,17 +178,15 @@ export function buildCustomerServiceSummary(
       summary.action!.label = consultation ? 'Consultar pago' : 'Ver pago'
       summary.description = consultation
         ? 'Consultá el estado confirmado del pago. No vuelvas a pagar hasta que se confirme su estado.'
-        : request.contractSource === 'automatic_customer_request'
-          ? 'El profesional está confirmado. Revisá el pago para continuar.'
-          : 'El profesional aceptó el servicio. Revisá el pago para continuar.'
+        : 'El profesional está confirmado. Revisá el pago para continuar.'
     } else if (source.visit) {
       summary.phase = 'scheduled'
-      summary.statusLabel = 'Visita confirmada'
+      summary.statusLabel = testPayment ? 'Visita de prueba' : 'Visita confirmada'
       summary.visit = source.visit
       summary.action!.label = 'Ver visita'
     } else {
-      summary.statusLabel = 'Pago confirmado'
-      summary.description = 'Estamos confirmando la fecha de tu visita.'
+      summary.statusLabel = testPayment ? 'Pago de prueba' : 'Pago confirmado'
+      summary.description = 'No pudimos verificar los datos de la visita. Consultá el detalle del servicio.'
     }
   }
   return summary

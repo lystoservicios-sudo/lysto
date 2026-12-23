@@ -14,7 +14,7 @@ export type ProfessionalLiveJob = RequestVisitContext & {
   status: string
   requestStatus?: string
   statusLabel: string
-  scheduledDate: string
+  scheduledDate: string | null
   timeWindow: string
   issueLabel: string
   address: string
@@ -62,7 +62,7 @@ export async function listProfessionalJobsLive(session: Session, input: ReadOpti
       requestStatus: request?.status,
       statusLabel: isExpiredAutomaticRequest({ contractSource: request?.contract_source, status: request?.status })
         ? 'Solicitud vencida' : customerJobStatusLabels[job.status],
-      scheduledDate: job.scheduledDate ?? job.createdAt,
+      scheduledDate: job.scheduledDate,
       timeWindow: job.timeWindow ?? 'Horario por confirmar',
       issueLabel: request
         ? (issueMap.get(request.issue_type_id) ?? 'Servicio técnico')

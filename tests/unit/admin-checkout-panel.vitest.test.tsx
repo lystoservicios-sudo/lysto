@@ -14,6 +14,18 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetcher)
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+it('never offers another payment while loading, after a failed read or for a paid job', async () => {
+  fetcher.mockResolvedValueOnce(Response.json({ error: 'Error de consulta' }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ role: 'customer', checkouts: [{ ...row, extra_id: null, status: 'approved' }] }))
+  render(<PaymentPanel jobId={row.job_id} jobStatus="confirmed" role="customer" />)
+  expect(screen.queryByRole('button', { name: /^Pagar/ })).toBeNull()
+  await screen.findByText('Error de consulta')
+  expect(screen.queryByRole('button', { name: /^Pagar/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a consultar pagos' }))
+  expect((await screen.findByRole('button', { name: 'Pagado' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(fetcher.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false)
+})
+
 it('does not describe a commissioned administrative extra as commission free', async () => {
   render(<PaymentPanel role="admin" />)
   await screen.findByRole('heading', { name: /Cobro adicional/ })

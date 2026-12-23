@@ -31,14 +31,15 @@ function group(job: ProfessionalLiveJob) {
 }
 
 function LiveVisit({ job }: { job: ProfessionalLiveJob }) {
+  const hold = job.contractSource === 'automatic_customer_request' && job.requestStatus === 'pending_payment' && job.status === 'confirmed'
   return (
     <article className="pro-visit">
       <div className="pro-visit-top">
         <span className="pro-visit-date">
           <CalendarDays size={17} aria-hidden="true" />
-          {new Date(job.scheduledDate).toLocaleDateString('es-AR')} · {job.timeWindow}
+          {job.scheduledDate ? new Date(job.scheduledDate).toLocaleDateString('es-AR', { timeZone: 'UTC' }) : 'Fecha por confirmar'} · {job.timeWindow}
         </span>
-        <strong>{job.statusLabel}</strong>
+        <strong>{hold ? 'Reserva temporal' : job.statusLabel}</strong>
       </div>
       <div className="pro-visit-body">
         <div className="pro-visit-main">
@@ -51,7 +52,7 @@ function LiveVisit({ job }: { job: ProfessionalLiveJob }) {
         </div>
       </div>
       <div className="pro-visit-footer">
-        <span className="pro-muted">Estado confirmado por Lysto</span>
+        <span className="pro-muted">{hold ? 'Falta confirmar el pago del cliente.' : 'Estado registrado por Lysto'}</span>
         <ButtonLink href={`/pro/trabajos/${job.id}`} variant="secondary">
           Abrir trabajo
         </ButtonLink>

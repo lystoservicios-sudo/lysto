@@ -179,7 +179,15 @@ describe('customer adaptive service detail', () => {
     await open()
     await screen.findByRole('button', { name: 'Pagar servicio' })
     expect(screen.queryByText('Pago aprobado')).toBeNull()
+    expect(screen.queryByText(/El profesional aceptó/)).toBeNull()
     expect(screen.queryByText('Visita confirmada')).toBeNull()
+  })
+  it('distinguishes a test visit from a real charge without enabling another payment', async () => {
+    data = fixture('confirmed'); data.visit = visit
+    checkouts = [{ id: photoId, job_id: jobId, extra_id: null, status: 'approved', live_mode: false }]
+    await open()
+    await screen.findByText(/Pago de prueba/)
+    expect(screen.queryByRole('button', { name: 'Pagar servicio' })).toBeNull()
   })
   it('shows a confirmed visit and payment only from canonical checkout', async () => {
     data = fixture('confirmed'); data.visit = visit

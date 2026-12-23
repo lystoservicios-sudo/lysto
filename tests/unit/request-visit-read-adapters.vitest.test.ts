@@ -73,6 +73,12 @@ describe('contracted visit read adapters', () => {
     expect((await listCustomerRequestsLive(session)).items[0].address).toBe('Corrientes 999, Piso 5 Depto. A, CABA')
   })
 
+  it('does not substitute the creation date for a technician visit without a date', async () => {
+    mocks.list.mockResolvedValue({ items: [{ ...job, scheduledDate: null }] })
+    const page = await listProfessionalJobsLive({ ...session, role: 'professional', professionalId: owner })
+    expect(page.items[0].scheduledDate).toBeNull()
+  })
+
   it('uses the immutable visit destination in assigned technician summaries', async () => {
     const page = await listProfessionalJobsLive({ ...session, role: 'professional', professionalId: owner })
     expect(page.items[0].address).toBe('Corrientes 999, Piso 5 Depto. A, CABA')

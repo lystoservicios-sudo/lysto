@@ -41,6 +41,31 @@ function customerAuthority(session: Session) {
   return session.customerId!
 }
 
+const initialPaymentSchema = z.object({
+  job_id: uuid, status: z.string().min(1).nullable(), quote_accepted: z.boolean(), live_mode: z.boolean().nullable()
+}).strict()
+
+// Customer RLS deliberately hides administrative checkout rows to protect the split.
+// Read just the initial status and consent for the exact jobs visible on this page.
+export async function listCustomerInitialPayments(session: Session, jobIds: string[]) {
+  const customerId = customerAuthority(session)
+  if (!jobIds.length) return []
+  const ids = z.array(uuid).max(100).parse(jobIds)
+  const result = await paymentDatabase().query(`select j.id as job_id, c.status, c.live_mode,
+    exists(select 1 from public.service_quotes q where q.request_id=j.request_id
+      and q.customer_id=$1::uuid and q.accepted_at is not null) as quote_accepted
+    from public.jobs j
+    join public.service_requests r on r.id=j.request_id and r.customer_id=$1::uuid
+    left join public.marketplace_checkouts c on c.job_id=j.id and c.customer_id=$1::uuid and c.extra_id is null
+    where j.customer_id=$1::uuid and j.id=any($2::uuid[])`, [customerId, ids])
+  const rows = z.array(initialPaymentSchema).parse(result.rows)
+  const found = new Set(rows.map(row => row.job_id))
+  if (ids.some(id => !found.has(id))) throw new ApiError('service_unavailable')
+  return rows.map(row => ({
+    jobId: row.job_id, extraId: null, status: row.status, quoteAccepted: row.quote_accepted, liveMode: row.live_mode
+  }))
+}
+
 const ownedTargetsSql = `with owned_jobs as (
   select j.id,j.status,j.created_at,j.request_id,j.professional_id,
     coalesce((q.quote->>'total')::numeric,j.final_amount) as initial_amount,

@@ -1,7 +1,7 @@
 import { getMaintenanceTask } from '@/lib/customer/maintenance-plan'
 import type { JobStatus, MaintenanceOption, RequestStatus } from '@/lib/domain/types'
 import { isExpiredAutomaticRequest, type RequestVisitContext } from '@/lib/jobs/visit-address'
-import { customerInitialPaymentState } from '@/features/customer/services-view-model'
+import { customerInitialPaymentState, type CustomerServiceCheckoutSource } from '@/features/customer/services-view-model'
 
 export type HomeDataset<T> =
   | { state: 'ready'; items: T[] }
@@ -47,11 +47,7 @@ export type HomeQuoteSource = {
   createdAt: string
 }
 
-export type HomeCheckoutSource = {
-  jobId: string
-  extraId: string | null
-  status: string
-}
+export type HomeCheckoutSource = CustomerServiceCheckoutSource
 
 export type HomeMaintenanceSource = {
   id: string
@@ -201,8 +197,8 @@ function addActivity(target: Map<string, HomeActivityItem>, next: HomeActivityIt
   }
 }
 
-function supportHref() {
-  return '/app/garantias'
+function supportHref(caseId?: string) {
+  return caseId ? `/app/ayuda/consultas/${caseId}` : '/app/ayuda/consultas'
 }
 
 export function buildCustomerHomeViewModel(source: CustomerHomeSource): CustomerHomeViewModel {
@@ -230,7 +226,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
         subject: quote.scope,
         action: {
           label: 'Revisar presupuesto',
-          href: `/app/presupuestos#presupuesto-${quote.id}`
+          href: `/app/presupuestos?presupuesto=${quote.id}`
         },
         sortAt: quote.createdAt
       })
@@ -246,7 +242,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
         subject: quote.scope,
         action: {
           label: 'Ver presupuesto',
-          href: `/app/presupuestos#presupuesto-${quote.id}`
+          href: `/app/presupuestos?presupuesto=${quote.id}`
         },
         sortAt: quote.createdAt
       })
@@ -265,7 +261,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
     if (isExpiredAutomaticRequest({ contractSource: job.contractSource, status: job.requestStatus })) {
       const payment = source.checkouts.state === 'ready'
         ? customerInitialPaymentState(checkoutByJob.get(job.id) ?? [], job.id) : 'unknown'
-      if (payment !== 'payable') {
+      if (payment !== 'payable' && payment !== 'review_service') {
         const review = payment === 'follow_up' && (checkoutByJob.get(job.id) ?? []).some(checkout => checkout.extraId === null && checkout.status === 'review')
         addActivity(activity, {
           ...common, kind: 'decision', priority: 1, eyebrow: 'Reserva vencida',
@@ -303,6 +299,15 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
     }
     if (job.status === 'confirmed' && source.checkouts.state === 'ready') {
       const payment = customerInitialPaymentState(checkoutByJob.get(job.id) ?? [], job.id)
+      if (payment === 'review_service') {
+        addActivity(activity, {
+          ...common, kind: 'decision', priority: 1, eyebrow: 'Servicio para revisar',
+          title: 'Revisá tu servicio',
+          description: 'Revisá el alcance, el horario y el importe antes de confirmar.',
+          action: { label: 'Revisar servicio', href: `/app/trabajos/${job.id}` }
+        })
+        continue
+      }
       if (payment !== 'approved') {
         const consultation = payment !== 'payable'
         addActivity(activity, {
@@ -310,8 +315,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
           kind: 'decision',
           priority: 1,
           eyebrow: consultation ? 'Pago en seguimiento' : 'Pago habilitado',
-          title: consultation ? 'Consultá el estado del pago' : job.contractSource === 'automatic_customer_request'
-            ? 'El profesional está confirmado' : 'El profesional confirmó el servicio',
+          title: consultation ? 'Consultá el estado del pago' : 'El profesional está confirmado',
           description: consultation ? 'No vuelvas a pagar mientras se verifica la operación.'
             : 'Revisá el detalle y el estado del pago antes de continuar.',
           action: { label: consultation ? 'Consultar pago' : 'Ver pago', href: `/app/trabajos/${job.id}` }
@@ -325,7 +329,8 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
         ...common,
         kind: 'visit',
         priority: 2,
-        eyebrow: 'Próxima visita',
+        eyebrow: checkoutByJob.get(job.id)?.some(row => row.extraId === null && row.liveMode === false)
+          ? 'Visita de prueba' : 'Próxima visita',
         title: job.issueLabel,
         description: 'La visita está confirmada.',
         action: { label: 'Ver seguimiento', href: `/app/trabajos/${job.id}` },
@@ -363,9 +368,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
       title: request.issueLabel,
       description:
         request.status === 'pending_payment'
-          ? request.contractSource === 'automatic_customer_request'
-            ? 'Consultá el servicio y el estado registrado del pago.'
-            : 'El pedido sigue en revisión. El pago se habilita cuando un profesional acepta el trabajo.'
+          ? 'Consultá el servicio y el estado registrado del pago.'
           : request.nextStep,
       action: { label: 'Ver pedido', href: '/app/solicitudes' },
       sortAt: request.createdAt
@@ -396,7 +399,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
         : getMaintenanceTask(reminder.recommendation as MaintenanceOption)?.label ?? 'Cuidado recomendado por el profesional',
       subject: reminder.equipmentName,
       action: blocked
-        ? { label: 'Ver caso', href: supportHref() }
+        ? { label: 'Ver caso', href: supportHref(relatedCase?.id) }
         : reminder.activeJobId
           ? { label: 'Ver seguimiento', href: `/app/trabajos/${reminder.activeJobId}` }
           : { label: 'Ver mantenimiento', href: '/app/mantenimientos' },
@@ -418,7 +421,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
       eyebrow: needsCustomer ? 'Respuesta pendiente' : 'Caso en seguimiento',
       title: needsCustomer ? 'Soporte necesita tu respuesta' : 'Hay una novedad en tu caso',
       description: supportCase.summary,
-      action: { label: 'Ver caso', href: supportHref() },
+      action: { label: 'Ver caso', href: supportHref(supportCase.id) },
       sortAt: supportCase.updatedAt
     })
   }

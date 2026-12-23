@@ -118,6 +118,12 @@ describe('customer services projection', () => {
     expect(summary.visit).toBeNull()
   })
 
+  it('identifies a simulated payment on a scheduled service', () => {
+    const summary = buildCustomerServiceSummary({ request, job, checkouts: [{ ...paid[0], liveMode: false }], visit }, now)
+    expect(summary.statusLabel).toBe('Visita de prueba')
+    expect(summary.action?.label).toBe('Ver visita')
+  })
+
   it('does not invent a schedule from createdAt when payment is approved', () => {
     const summary = buildCustomerServiceSummary({ request, job, checkouts: paid, visit: null }, now)
     expect(summary.phase).toBe('in_progress')

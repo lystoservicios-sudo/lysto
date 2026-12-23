@@ -25,6 +25,7 @@ type Checkout = {
     refunded: number
   }>
 }
+const emptyCheckouts: Checkout[] = []
 const ars = (n: string | number) =>
   Number(n).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
 export function PaymentPanel({
@@ -44,28 +45,39 @@ export function PaymentPanel({
   readOnly?: boolean
   onBusyChange?: (busy: boolean) => void
 }) {
-  const [rows, setRows] = useState<Checkout[]>([]),
-    [actor, setActor] = useState(role),
+  const [snapshot, setSnapshot] = useState<{
+    jobId?: string; revision: number; rows: Checkout[]; role?: string; failed?: boolean
+  } | null>(null),
     [message, setMessage] = useState('Cargando pagos…'),
     [busy, setBusy] = useState(false),
     [revision, setRevision] = useState(0)
+  const current = snapshot?.revision === revision && snapshot.jobId === jobId ? snapshot : null
+  const rows = current?.rows ?? emptyCheckouts
+  const actor = current?.role ?? role
   const checkedReturn = useRef(false)
   const [closing, setClosing] = useState<Checkout | null>(null)
   useEffect(() => { onBusyChange?.(busy) }, [busy, onBusyChange])
   useEffect(() => () => { onBusyChange?.(false) }, [onBusyChange])
   useEffect(() => {
     let active = true
-    fetch(`/api/mercadopago/checkouts${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`)
+    fetch(`/api/mercadopago/checkouts${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`, {
+      cache: 'no-store', signal: AbortSignal.timeout(15000)
+    })
       .then(async (r) => {
         const b = await paymentResponse(r)
         if (active) {
-          setRows(b.checkouts)
-          setActor(b.role)
+          if (!Array.isArray(b?.checkouts) || (jobId && b.checkouts.some((row: Checkout) => row.job_id !== jobId))) {
+            throw new Error('No pudimos verificar los pagos del servicio.')
+          }
+          setSnapshot({ jobId, revision, role: b.role, rows: b.checkouts })
           setMessage('')
         }
       })
       .catch((e) => {
-        if (active) setMessage(e.message)
+        if (active) {
+          setSnapshot({ jobId, revision, rows: [], failed: true })
+          setMessage(e.message)
+        }
       })
     return () => {
       active = false
@@ -84,15 +96,21 @@ export function PaymentPanel({
     url.searchParams.delete('pago')
     url.searchParams.delete('checkout')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    setBusy(true)
     setMessage('Verificando el pago con Mercado Pago…')
     void fetch('/api/mercadopago/checkouts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(25000),
       body: JSON.stringify({ checkoutId: checkout.id, action: 'reconcile_return' })
     }).then(paymentResponse)
       .then(() => setRevision((n) => n + 1))
-      .catch((error) => setMessage(error instanceof Error ? error.message : 'No se pudo verificar el pago.'))
-  }, [jobId, rows])
+      .catch((error) => {
+        setSnapshot({ jobId, revision, rows: [], failed: true })
+        setMessage(error instanceof Error ? error.message : 'No se pudo verificar el pago.')
+      })
+      .finally(() => setBusy(false))
+  }, [jobId, rows, revision])
   async function pay(extraId?: string) {
     setBusy(true)
     try {
@@ -188,13 +206,19 @@ export function PaymentPanel({
           {message}
         </p>
       ) : null}
+      {current?.failed ? (
+        <Button variant="secondary" disabled={busy} onClick={() => {
+          setMessage('Cargando pagos…')
+          setRevision(n => n + 1)
+        }}>Volver a consultar pagos</Button>
+      ) : null}
       {readOnly && actor === 'customer' ? (
         <p className="text-sm">Los pagos de este servicio se consultan sin iniciar un nuevo cobro.</p>
       ) : null}
       {jobId && actor === 'customer' && !payableJob && !readOnly ? (
         <p className="text-sm">El pago se habilita cuando el profesional acepta el trabajo.</p>
       ) : null}
-      {jobId && actor === 'customer' && payableJob
+      {jobId && actor === 'customer' && payableJob && current && !current.failed
         ? targets.map((target) => {
             const c = rows.find((r) => r.extra_id === target.id)
             const allowed = !c || ['creating', 'ready', 'rejected', 'cancelled'].includes(c.status)
@@ -220,7 +244,7 @@ export function PaymentPanel({
             )
           })
         : null}
-      {!rows.length && !message ? (
+      {current && !current.failed && !rows.length && !message ? (
         <p className="text-sm text-slate-500">Todavía no hay pagos registrados.</p>
       ) : null}
       {rows.map((c) => (

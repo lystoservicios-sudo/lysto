@@ -5,7 +5,6 @@ import { z } from 'zod'
 import {
   buildCustomerHomeViewModel,
   type CustomerHomeViewModel,
-  type HomeCheckoutSource,
   type HomeDataset,
   type HomeEquipmentSource,
   type HomeJobSource,
@@ -29,6 +28,7 @@ import {
 } from '@/lib/customer/live-model'
 import { listMaintenance } from '@/lib/equipment/maintenance-service'
 import { ApiError } from '@/lib/http/api-error'
+import { listCustomerInitialPayments } from '@/lib/customer-more/payments'
 import { listSupportCases } from '@/lib/support/service'
 import { isExpiredAutomaticRequest } from '@/lib/jobs/visit-address'
 
@@ -87,22 +87,6 @@ async function listHomeQuotes(session: Session): Promise<HomeQuoteSource[]> {
   })
 }
 
-async function listHomeCheckouts(session: Session): Promise<HomeCheckoutSource[]> {
-  if (!session.customerId) throw new ApiError('forbidden')
-  const result = await session.client
-    .from('marketplace_checkouts')
-    .select('job_id,extra_id,status')
-    .eq('customer_id', session.customerId)
-    .order('created_at', { ascending: false })
-    .limit(50)
-  if (result.error || !result.data) throw new ApiError('service_unavailable')
-  return result.data.map((checkout) => ({
-    jobId: checkout.job_id,
-    extraId: checkout.extra_id,
-    status: checkout.status
-  }))
-}
-
 async function homeVisit(session: Session, jobId: string): Promise<HomeVisitSource | null> {
   const result = await session.client.rpc('get_job_visit', { p_job_id: jobId })
   if (result.error) throw new ApiError('service_unavailable')
@@ -140,10 +124,9 @@ async function listHomeCompletedJob(session: Session): Promise<HomeJobSource[]> 
   return job ? [homeJobSummary(job)] : []
 }
 
-async function listHomeJobs(session: Session): Promise<HomeJobSource[]> {
-  const page = await listCustomerJobsLive(session, { pageSize: 25 })
+async function listHomeJobs(session: Session, jobs: CustomerJobViewModel[]): Promise<HomeJobSource[]> {
   return Promise.all(
-    page.items.map(async (job): Promise<HomeJobSource> => {
+    jobs.map(async (job): Promise<HomeJobSource> => {
       const common = homeJobSummary(job)
       if (job.status !== 'confirmed' || isExpiredAutomaticRequest({ contractSource: job.contractSource, status: job.requestStatus })) {
         return {
@@ -189,11 +172,13 @@ export async function loadCustomerHome(
   now = new Date().toISOString()
 ): Promise<CustomerHomeViewModel> {
   const profile = await readCustomerProfile(session)
+  const jobPage = listCustomerJobsLive(session, { pageSize: 25 })
   const results = await Promise.allSettled([
     listHomeQuotes(session),
     listCustomerRequestsLive(session, { pageSize: 25 }),
-    listHomeJobs(session),
-    listHomeCheckouts(session),
+    jobPage.then(page => listHomeJobs(session, page.items)),
+    jobPage.then(page => listCustomerInitialPayments(session,
+      page.items.filter(job => job.status === 'confirmed').map(job => job.id))),
     listCustomerAddresses(session, { pageSize: 1 }),
     listCustomerEquipment(session, { pageSize: 100 }),
     listMaintenance(session),

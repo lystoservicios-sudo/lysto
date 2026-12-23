@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Session } from '@/lib/auth/session'
 import { loadCustomerServices } from '@/lib/customer/services-model'
@@ -13,6 +13,9 @@ const calls: Array<{ table: string; filters: Array<[string, string, unknown]>; l
 const errors = new Set<string>()
 const visits = new Map<string, unknown>()
 const rpcCalls: string[] = []
+
+const ledger = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/payments/marketplace-db', () => ({ paymentDatabase: () => ({ query: ledger }) }))
 
 // The external PostgREST boundary is replaced, not the projection or pagination code.
 const client = {
@@ -100,6 +103,15 @@ beforeEach(() => {
   rpcCalls.length = 0
   errors.clear()
   visits.clear()
+  ledger.mockReset().mockImplementation(async (_sql, [customerId, jobIds]: [string, string[]]) => {
+    if (errors.has('marketplace_checkouts')) throw new Error('unavailable')
+    return { rows: jobIds.flatMap(jobId => {
+      const payments = tables.marketplace_checkouts.filter(row =>
+        row.customer_id === customerId && row.job_id === jobId && row.extra_id === null)
+      return (payments.length ? payments : [{ status: null }]).map(row =>
+        ({ job_id: jobId, status: row.status, quote_accepted: true, live_mode: row.status ? true : null }))
+    }) }
+  })
 })
 
 describe('customer services loader', () => {
@@ -278,6 +290,26 @@ describe('customer services loader', () => {
     const page = await loadCustomerServices(session, { source: 'services' }, now)
     expect(page.items[0].phase).toBe('attention')
     expect(page.items[0].visit).toBeNull()
+  })
+
+  it('shows an already paid direct assignment despite restricted customer checkout rows', async () => {
+    tables.service_requests = [request(1)]
+    tables.jobs = [job(1, 'confirmed')]
+    ledger.mockResolvedValueOnce({ rows: [{ job_id: id(2, 1), status: 'approved', quote_accepted: true, live_mode: true }] })
+    visits.set(id(2, 1), { startsAt: '2026-10-14T15:00:00Z', endsAt: '2026-10-14T17:00:00Z',
+      timezone: 'America/Argentina/Buenos_Aires', professionalName: 'Ana Pérez', confirmed: true })
+    const page = await loadCustomerServices(session, { source: 'services', filter: 'scheduled' }, now)
+    expect(page.items[0]).toMatchObject({ phase: 'scheduled', action: { label: 'Ver visita' } })
+    expect(ledger).toHaveBeenCalledWith(expect.any(String), [owner, [id(2, 1)]])
+  })
+
+  it('distinguishes a service awaiting customer consent from one ready to pay', async () => {
+    tables.service_requests = [request(1)]
+    tables.jobs = [job(1, 'confirmed')]
+    ledger.mockResolvedValueOnce({ rows: [{ job_id: id(2, 1), status: null, quote_accepted: false, live_mode: null }] })
+    const page = await loadCustomerServices(session, { source: 'services' }, now)
+    expect(page.items[0]).toMatchObject({ phase: 'attention', action: { label: 'Revisar servicio' } })
+    expect(page.items[0].description).not.toMatch(/aceptó/)
   })
 
   it('loads a canonical confirmed visit for an approved initial payment', async () => {

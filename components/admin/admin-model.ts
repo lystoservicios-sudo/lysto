@@ -71,7 +71,7 @@ const modulePermissions: Record<string, readonly AdminPermission[]> = {
   garantias: ['quality'],
   auditoria: ['owner'],
   pagos: ['finance'],
-  reportes: ['operations', 'finance'],
+  reportes: ['operations'],
   precios: ['finance'],
   marketplace: ['finance'],
   servicios: ['operations'],

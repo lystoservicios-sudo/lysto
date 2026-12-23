@@ -10,6 +10,15 @@ const job = { id: 'expired-job', status: 'confirmed', statusLabel: 'Solicitud ve
   contractSource: 'automatic_customer_request', requestStatus: 'expired' } as ProfessionalLiveJob
 afterEach(cleanup)
 describe('expired automatic contracts in dashboard reads', () => {
+  it('shows the reserved calendar day in the technician panel even west of UTC', () => {
+    render(<LiveProfessionalJobs jobs={[{ ...job, requestStatus: 'payment_approved' }]} />)
+    expect(screen.getByText(/16\/10\/2026/)).toBeTruthy()
+  })
+  it('labels a temporary automatic assignment as awaiting payment, not a confirmed visit', () => {
+    render(<LiveProfessionalJobs jobs={[{ ...job, requestStatus: 'pending_payment' }]} />)
+    expect(screen.getByText(/Reserva temporal/)).toBeTruthy()
+    expect(screen.queryByText('Estado confirmado por Lysto')).toBeNull()
+  })
   it('does not count an expired reservation as an active technician visit', () => {
     render(<LiveProfessionalDashboard name="Ana" rating={null} jobs={[job]} />)
     expect(screen.queryByRole('link', { name: 'Abrir trabajo' })).toBeNull()

@@ -36,7 +36,7 @@ describe('customer home', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Inicio' })).toBeTruthy()
     expect(screen.queryByText(/Hola,|Marina/)).toBeNull()
-    expect(screen.getByRole('link', { name: /Revisar presupuesto/ }).getAttribute('href')).toBe('/app/presupuestos#presupuesto-quote-ready')
+    expect(screen.getByRole('link', { name: /Revisar presupuesto/ }).getAttribute('href')).toBe('/app/presupuestos?presupuesto=quote-ready')
     expect(screen.getByRole('heading', { name: 'Presupuesto listo' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: '¿Qué necesitás?' })).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Problemas y servicios de aire acondicionado' }).querySelectorAll('a')).toHaveLength(7)

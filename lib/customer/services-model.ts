@@ -20,6 +20,7 @@ import { encodeCursor, parsePageInput, type PagePoint } from '@/lib/data-access/
 import { ApiError } from '@/lib/http/api-error'
 import { Constants } from '@/lib/supabase/database.types'
 import { isExpiredAutomaticRequest, requestVisitAddress } from '@/lib/jobs/visit-address'
+import { listCustomerInitialPayments } from '@/lib/customer-more/payments'
 import { quoteScopeSchema } from '@/lib/pricing/quote-presentation'
 
 export type CustomerServicesInput = {
@@ -60,7 +61,6 @@ const quoteSchema = z.object({
     z.object({ label: z.string().trim().min(1) }).transform(value => value.label)
   ]).optional()
 })
-const checkoutSchema = z.object({ job_id: uuid, extra_id: uuid.nullable(), status: z.string() })
 const visitSchema = z.object({
   startsAt: createdAt, endsAt: createdAt,
   timezone: z.literal('America/Argentina/Buenos_Aires'), professionalName: z.string().min(1),
@@ -134,17 +134,12 @@ async function hydrateRequests(session: Session, requests: RequestRow[], unavail
   const equipment = optional(2, equipmentSchema, 'equipos')
   const addresses = optional(3, addressSchema, 'domicilios')
   const issues = optional(4, issueSchema, 'tipos de servicio')
-  const jobIds = jobs.map((job) => job.id)
+  const jobIds = jobs.filter(job => job.status === 'confirmed').map(job => job.id)
   let checkouts: CustomerServiceCheckoutSource[] = []
   let paymentState: 'ready' | 'error' = 'ready'
   if (jobIds.length) {
     try {
-      const checkoutResult = await session.client.from('marketplace_checkouts').select('job_id,extra_id,status')
-        .eq('customer_id', owner).is('extra_id', null).in('job_id', jobIds)
-      // The canonical target index permits one initial checkout per job.
-      checkouts = rows(checkoutResult, checkoutSchema).map((checkout) => ({
-        jobId: checkout.job_id, extraId: checkout.extra_id, status: checkout.status
-      }))
+      checkouts = await listCustomerInitialPayments(session, jobIds)
     } catch {
       unavailable.add('pagos')
       paymentState = 'error'
