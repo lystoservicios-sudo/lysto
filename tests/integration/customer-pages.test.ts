@@ -30,11 +30,11 @@ describe('authenticated customer pages', () => {
       [addressId, fixture.accounts.customerA.entityId, 'Calle real', '42', 'CABA', 'CABA']
     )
     await database.query(
-      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id,preferred_date,preferred_time_window) select $1,$2,c.id,i.id,'assigned',$3,current_date + 1,'09:00 - 11:00' from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
+      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id,preferred_date,preferred_time_window) select $1,$2,c.id,i.id,'assigned',$3,current_date + 7,'09:00 - 11:00' from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
       [requestId, fixture.accounts.customerA.entityId, addressId]
     )
     await database.query(
-      "insert into public.jobs(id,request_id,customer_id,status,scheduled_date,scheduled_time_window) values($1,$2,$3,'confirmed',current_date + 1,'09:00 - 11:00')",
+      "insert into public.jobs(id,request_id,customer_id,status,scheduled_date,scheduled_time_window) values($1,$2,$3,'confirmed',current_date + 7,'09:00 - 11:00')",
       [jobId, requestId, fixture.accounts.customerA.entityId]
     )
     app = await startTestApp()

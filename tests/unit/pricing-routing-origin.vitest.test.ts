@@ -60,6 +60,18 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers() })
 
+it('rejects an administrative quote that the customer could not accept under the weekday rule', async () => {
+  const original = request()
+  const body = await original.json()
+  const result = await POST(new Request(original.url, {
+    method: 'POST', headers: original.headers,
+    body: JSON.stringify({ ...body, preferredDate: '2026-10-27' })
+  }))
+  expect(result.status).toBe(400)
+  expect(await result.json()).toMatchObject({ code: 'booking_notice_required' })
+  expect(boundary.policy).not.toHaveBeenCalled()
+})
+
 it.each([undefined, '', '   '])('keeps an administrative calculation in review when no departure point is available (%s)', async configuredOrigin => {
   vi.stubEnv('LYSTO_ROUTING_ORIGIN', configuredOrigin)
   const fetcher = vi.fn(async () => Response.json({ features: [] }))
@@ -149,7 +161,7 @@ it('does not reuse the census point for an unconfirmed Oeste identity', async ()
   vi.stubEnv('LYSTO_ROUTING_ORIGIN', origin)
   const fetcher = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    if (url.startsWith('https://api.openrouteservice.org/geocode/')) return Response.json({ features: [] })
+    if (url.startsWith('https://api.heigit.org/photon/v1/')) return Response.json({ features: [] })
     expect(url).toContain('https://apis.datos.gob.ar/georef/api/v2.0/direcciones?')
     return Response.json({ cantidad: 1, total: 1, inicio: 0, parametros: {}, direcciones: [{
       altura: { unidad: null, valor: 5871 }, calle: { categoria: 'CALLE', id: '060910100200920', nombre: 'CALLE 23' },
@@ -171,7 +183,7 @@ it('does not reuse the census point for an unconfirmed Oeste identity', async ()
 it('uses the confirmed census destination and configured origin without replacing it with Berazategui Oeste', async () => {
   vi.stubEnv('LYSTO_ROUTING_ORIGIN', origin)
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    expect(String(input)).toBe('https://api.openrouteservice.org/v2/directions/driving-car/json')
+    expect(String(input)).toBe('https://api.heigit.org/openrouteservice/v2/directions/driving-car/json')
     const coordinates = JSON.parse(String(init?.body)).coordinates
     const outward = coordinates[0][0] === originPoint.longitude
     expect(coordinates).toEqual(outward

@@ -46,4 +46,5 @@ export async function selectFixtureLocation(page: Page, options: { full?: boolea
   expect(address.provinceId).toBe(fixtureLocation.provinceId)
   expect(address.number).toBe(fixtureLocation.number)
   await expect(direction).toHaveValue(options.full ? address.formattedAddress : `${address.street} ${address.number}, ${address.city}, ${address.province}`)
+  return address
 }

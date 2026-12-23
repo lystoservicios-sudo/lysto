@@ -120,8 +120,8 @@ describe('durable notification delivery boundary', () => {
       [addressId, fixture.accounts.customerA.entityId]
     )
     await db.query(
-      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id)
-       values($1,$2,$3,$4,'pending_professional_acceptance',$5)`,
+      `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status,address_id)
+       values('2030-09-18',$1,$2,$3,$4,'pending_professional_acceptance',$5)`,
       [
         requestId,
         fixture.accounts.customerA.entityId,
@@ -297,7 +297,7 @@ describe('durable notification delivery boundary', () => {
       `select c.id category_id,i.id issue_id from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.active and i.active limit 1`
     )
     await db.query(
-      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status) values($1,$2,$3,$4,'pending_assignment')`,
+      `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status) values(current_date + 7,$1,$2,$3,$4,'pending_assignment')`,
       [
         requestId,
         fixture.accounts.customerA.entityId,

@@ -23,8 +23,8 @@ describe('administrative operations queue', () => {
     const customerId = fixture.accounts.customerA.entityId
     for (let index = 0; index < 105; index++) requestIds.push(randomUUID())
     await database.query(
-      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,urgency_level,created_at)
-       select value::uuid,$1,c.id,i.id,'pending_assignment',case when ordinality % 9=0 then 'priority'::public.urgency_level else 'flexible'::public.urgency_level end,'2026-09-12T09:00:00Z'::timestamptz
+      `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status,urgency_level,created_at)
+       select current_date + 7,value::uuid,$1,c.id,i.id,'pending_assignment',case when ordinality % 9=0 then 'priority'::public.urgency_level else 'flexible'::public.urgency_level end,'2026-09-12T09:00:00Z'::timestamptz
        from unnest($2::text[]) with ordinality as ids(value,ordinality)
        cross join lateral (select id from public.service_categories where active order by id limit 1) c
        cross join lateral (select id from public.service_issue_types where category_id=c.id and active order by id limit 1) i`,

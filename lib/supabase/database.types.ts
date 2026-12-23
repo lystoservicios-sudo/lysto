@@ -1138,6 +1138,9 @@ export type Database = {
       job_extras: {
         Row: {
           amount: number
+          charge_origin: string
+          commission_mode: string | null
+          commission_rate: number
           created_at: string
           decided_at: string | null
           decided_by: string | null
@@ -1154,6 +1157,9 @@ export type Database = {
         }
         Insert: {
           amount: number
+          charge_origin?: string
+          commission_mode?: string | null
+          commission_rate?: number
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -1170,6 +1176,9 @@ export type Database = {
         }
         Update: {
           amount?: number
+          charge_origin?: string
+          commission_mode?: string | null
+          commission_rate?: number
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -3791,6 +3800,8 @@ export type Database = {
       service_requests: {
         Row: {
           address_id: string | null
+          booking_not_before: string | null
+          booking_not_before_at: string | null
           category_id: string
           context_snapshot: Json | null
           contract_source: string | null
@@ -3813,6 +3824,8 @@ export type Database = {
         }
         Insert: {
           address_id?: string | null
+          booking_not_before?: string | null
+          booking_not_before_at?: string | null
           category_id: string
           context_snapshot?: Json | null
           contract_source?: string | null
@@ -3835,6 +3848,8 @@ export type Database = {
         }
         Update: {
           address_id?: string | null
+          booking_not_before?: string | null
+          booking_not_before_at?: string | null
           category_id?: string
           context_snapshot?: Json | null
           contract_source?: string | null
@@ -4132,30 +4147,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      read_verified_routing_point: { Args: { p_key: string }; Returns: Json }
-      store_verified_routing_point: { Args: { p_key: string; p_point: Json }; Returns: undefined }
-      admin_service_request_options: {
-        Args: { p_customer_id?: string; p_search?: string }
-        Returns: Json
-      }
-      read_admin_service_requests: {
-        Args: { p_id?: string; p_limit?: number; p_cursor_at?: string; p_cursor_id?: string }
-        Returns: Json
-      }
-      save_admin_service_request: {
-        Args: { p_input: Json }
-        Returns: Json
-      }
-      get_admin_service_request_for_job: {
-        Args: { p_job_id: string }
-        Returns: Json
-      }
       accept_admin_service_request: {
-        Args: { p_id: string; p_expected_version: number; p_assignment_version: number; p_schedule_version: number }
-        Returns: Json
-      }
-      read_customer_payment_summaries: {
-        Args: { p_id?: string; p_status?: string; p_limit?: number; p_cursor_at?: string; p_cursor_id?: string }
+        Args: {
+          p_assignment_version: number
+          p_expected_version: number
+          p_id: string
+          p_schedule_version: number
+        }
         Returns: Json
       }
       accept_professional_invitation: {
@@ -4181,6 +4179,10 @@ export type Database = {
           p_reason: string
           p_version: string
         }
+        Returns: Json
+      }
+      admin_service_request_options: {
+        Args: { p_customer_id?: string; p_search?: string }
         Returns: Json
       }
       advance_service_job: {
@@ -4402,6 +4404,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_admin_charge: {
+        Args: {
+          p_amount: number
+          p_commission_mode: string
+          p_concept: string
+          p_description: string
+          p_expected_commission_rate: number
+          p_idempotency_key: string
+          p_job_id: string
+          p_reason: string
+        }
+        Returns: Json
+      }
       create_assignment_offer: {
         Args: {
           p_duration_minutes: number
@@ -4619,6 +4634,14 @@ export type Database = {
         Args: { p_claim_token: string; p_event_id: string }
         Returns: boolean
       }
+      get_admin_payment_context: {
+        Args: { p_job_ids?: string[]; p_search?: string }
+        Returns: Json
+      }
+      get_admin_service_request_for_job: {
+        Args: { p_job_id: string }
+        Returns: Json
+      }
       get_job_professional_name: { Args: { p_job_id: string }; Returns: string }
       get_job_visit: { Args: { p_job_id: string }; Returns: Json }
       get_payment_refund_execution_context: {
@@ -4822,8 +4845,27 @@ export type Database = {
         Returns: Json
       }
       prune_rate_limits: { Args: { p_limit?: number }; Returns: number }
+      read_admin_service_requests: {
+        Args: {
+          p_cursor_at?: string
+          p_cursor_id?: string
+          p_id?: string
+          p_limit?: number
+        }
+        Returns: Json
+      }
       read_customer_account_privacy: { Args: never; Returns: Json }
       read_customer_homes: { Args: never; Returns: Json }
+      read_customer_payment_summaries: {
+        Args: {
+          p_cursor_at?: string
+          p_cursor_id?: string
+          p_id?: string
+          p_limit?: number
+          p_status?: string
+        }
+        Returns: Json
+      }
       read_customer_preferences: { Args: never; Returns: Json }
       read_customer_request_context: {
         Args: {
@@ -4853,6 +4895,7 @@ export type Database = {
         Returns: Json
       }
       read_professional_onboarding: { Args: never; Returns: Json }
+      read_verified_routing_point: { Args: { p_key: string }; Returns: Json }
       record_policy_acceptance: {
         Args: {
           p_evidence?: Json
@@ -5010,6 +5053,7 @@ export type Database = {
         Args: { p_all_others: boolean; p_session_id: string }
         Returns: Json
       }
+      save_admin_service_request: { Args: { p_input: Json }; Returns: Json }
       save_professional_address: {
         Args: { p_address: string; p_expected_version: number }
         Returns: Json
@@ -5051,6 +5095,10 @@ export type Database = {
           p_suppressed?: boolean
         }
         Returns: boolean
+      }
+      store_verified_routing_point: {
+        Args: { p_key: string; p_point: Json }
+        Returns: undefined
       }
       submit_customer_review_transaction: {
         Args: {

@@ -24,7 +24,7 @@ async function geocodeAddress(address: string, apiKey: string, fetcher: typeof f
       })
     } else if (!(error instanceof Error) || error.message !== 'address_ambiguous') throw error
   }
-  // Pelias may return only a city centroid in Argentina. GeoRef supplies official
+  // Photon may return only a city centroid in Argentina. GeoRef supplies official
   // street/house-number coordinates for some addresses; never use its city centroid.
   const parts = address.split(',').map(part => part.trim()).filter(part => part && normalize(part) !== 'argentina')
   const house = parts[0]?.match(/^(.*?)\s+(\d+)$/)

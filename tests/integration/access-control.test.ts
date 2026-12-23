@@ -80,8 +80,8 @@ describe('HTTP access control with real Auth sessions', () => {
         fixtures.accounts.customerB
       ].entries()) {
         const inserted = await database.query(
-          `insert into public.service_requests (id,customer_id,category_id,issue_type_id,status)
-          select $1,$2,c.id,i.id,'pending_assignment' from public.service_categories c join public.service_issue_types i on i.category_id=c.id
+          `insert into public.service_requests (preferred_date,id,customer_id,category_id,issue_type_id,status)
+          select current_date + 7,$1,$2,c.id,i.id,'pending_assignment' from public.service_categories c join public.service_issue_types i on i.category_id=c.id
           where c.slug='aire_acondicionado' and i.slug='mantenimiento' returning id`,
           [requestIds[index], owner.entityId]
         )

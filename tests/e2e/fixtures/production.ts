@@ -60,6 +60,19 @@ export function loginCredentialsForm(page: Page) {
   return page.locator('form.auth-form').filter({ has: page.locator('input[name="password"]') })
 }
 
+/** Call after visiting two private pages so Back attempts to restore a signed-in screen. */
+export async function expectLogoutAndBack(page: Page, loginPath: '/login' | '/equipo/login') {
+  const logout = page.getByRole('button', { name: 'Cerrar sesión', exact: true })
+  await logout.click()
+  await expect(page).toHaveURL(loginPath + '?logout=success')
+  await expect(loginCredentialsForm(page)).toBeVisible()
+  await page.goBack({ waitUntil: 'commit' })
+  await expect(page).toHaveURL(url => url.pathname === loginPath && !url.searchParams.has('logout'))
+  await expect(loginCredentialsForm(page)).toBeVisible()
+  await expect(logout).toHaveCount(0)
+  await expect(page.locator('.m-site')).toHaveCount(0)
+}
+
 export async function loginAs(page: Page, account: FixtureAccount, name: AccountName) {
   const loginPath = name === 'customerA' || name === 'customerB' ? '/login' : '/equipo/login'
   await page.goto(loginPath)

@@ -32,7 +32,7 @@ describe('customer confirmation and optional review', () => {
     )
     for (let index = 0; index < 3; index++) {
       await db.query(
-        `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,equipment_id,address_id) values($1,$2,$3,$4,'assigned',$5,$6)`,
+        `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status,equipment_id,address_id) values(current_date + 7,$1,$2,$3,$4,'assigned',$5,$6)`,
         [
           requestIds[index],
           fixture.accounts.customerA.entityId,

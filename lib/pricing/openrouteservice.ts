@@ -35,11 +35,11 @@ export async function estimateOpenRouteTravel({ address, origin, apiKey, departu
   ])
   if (departure.province !== 'CABA') throw new Error('origin_must_be_caba')
   async function drive(from: typeof departure, to: typeof destination) {
-    const response = await fetcher('https://api.openrouteservice.org/v2/directions/driving-car/json', {
+    const response = await fetcher('https://api.heigit.org/openrouteservice/v2/directions/driving-car/json', {
       method: 'POST', headers: { Authorization: apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ coordinates: [[from.longitude, from.latitude], [to.longitude, to.latitude]],
         options: { avoid_features: ['tollways', 'ferries'] }, extra_info: ['tollways'], instructions: false }),
-      cache: 'no-store', signal: AbortSignal.timeout(10_000)
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000)
     })
     if (!response.ok) throw new Error(`ors_routing_http_${response.status}`)
     const route = responseSchema.parse(await response.json()).routes[0]

@@ -306,8 +306,8 @@ describe('persistent customer profiles, addresses and equipment', () => {
       jobId = randomUUID()
     ownedRequests.push(requestId)
     await database!.query(
-      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id)
-      select $1,$2,c.id,i.id,'pending_assignment',$3 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
+      `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status,address_id)
+      select current_date + 7,$1,$2,c.id,i.id,'pending_assignment',$3 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
       [requestId, fixture.accounts.customerA.entityId, location.id]
     )
     await database!.query(

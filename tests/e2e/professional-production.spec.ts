@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { createClient } from '@supabase/supabase-js'
-import { test as productionTest, expect, loginAs } from './fixtures/production'
+import { test as productionTest, expect, expectLogoutAndBack, loginAs } from './fixtures/production'
 import { createFixtureAccounts } from '../integration/fixtures'
 import { assertTestEnvironment, readTestIdentity } from '../../scripts/lib/test-environment.mjs'
 
@@ -220,5 +220,6 @@ test('approved professional completes MFA and reloads the live workspace', async
   await expect(page.getByRole('heading', { name: 'Mis trabajos' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'No hay trabajos en este estado' }).last()).toBeVisible()
-  expect((await page.goto('/app'))?.status()).toBe(404)
+  expect((await page.request.get('/app')).status()).toBe(404)
+  await expectLogoutAndBack(page, '/equipo/login')
 })

@@ -9,8 +9,8 @@ const input = { address: 'Pavon 2012, CABA, Argentina', origin: 'Corrientes 1240
 const response = (body: unknown) => new Response(JSON.stringify(body))
 function point(number = '2012', longitude = -58.4, region = 'Ciudad Autónoma de Buenos Aires') {
   return { geometry: { type: 'Point', coordinates: [longitude, -34.6] }, properties: {
-    label: `Pavon ${number}, CABA, Argentina`, layer: 'address', housenumber: number, street: number === '1240' ? 'Corrientes' : 'Pavon', locality: 'Buenos Aires',
-    country_a: 'ARG', region, confidence: 1, accuracy: 'point', match_type: 'exact'
+    type: 'house', housenumber: number, street: number === '1240' ? 'Corrientes' : 'Pavon', city: 'Buenos Aires',
+    countrycode: 'AR', state: region, confidence: 1
   } }
 }
 const route = (distance = 10000, duration = 1800, value = 0) => ({ routes: [{
@@ -23,30 +23,37 @@ function fetchRoutes() {
     .mockResolvedValueOnce(response(route())).mockResolvedValueOnce(response(route(12000, 2400)))
 }
 afterEach(() => vi.unstubAllEnvs())
+it('accepts an exact Photon house feature without a confidence score or provider label', async () => {
+  const candidate = point()
+  const properties = { ...candidate.properties, confidence: undefined, countrycode: 'ar' }
+  await expect(geocodeOpenRouteAddress(input.address, input.apiKey,
+    vi.fn().mockResolvedValue(response({ features: [{ ...candidate, properties }] })))).resolves
+    .toMatchObject({ formattedAddress: input.address, province: 'CABA', precision: 'rooftop' })
+})
 it('rejects a different street even when the house number and confidence match', async () => {
   const candidate = point('5871', -58.323826, 'Buenos Aires')
   candidate.properties.street = 'Coronel Brandsen'
-  candidate.properties.locality = 'Wilde'
+  candidate.properties.city = 'Wilde'
   await expect(geocodeOpenRouteAddress('Calle 23 5871, Berazategui, Buenos Aires, Argentina', 'key',
     vi.fn().mockResolvedValue(response({features:[candidate]})))).rejects.toThrow('address_ambiguous')
 })
 it('rejects the same street and house number in a different locality', async () => {
   const candidate = point('5871', -58.323826, 'Buenos Aires')
   candidate.properties.street = '23'
-  candidate.properties.locality = 'La Plata'
+  candidate.properties.city = 'La Plata'
   await expect(geocodeOpenRouteAddress('Calle 23 5871, Berazategui, Buenos Aires, Argentina', 'key',
     vi.fn().mockResolvedValue(response({features:[candidate]})))).rejects.toThrow('address_ambiguous')
 })
 it('accepts the exact numbered street and house within its verified municipality', async () => {
   const candidate = point('5871', -58.2, 'Buenos Aires')
   candidate.properties.street = '23'
-  candidate.properties.locality = 'Berazategui'
+  candidate.properties.city = 'Berazategui'
   await expect(geocodeOpenRouteAddress('CALLE 23 5871, Berazategui Oeste, Buenos Aires, Argentina', 'key',
     vi.fn().mockResolvedValue(response({features:[candidate]})))).resolves.toMatchObject({province:'Buenos Aires'})
 })
 it('tolerates null administrative metadata while retaining precise address checks', async () => {
   const candidate = point()
-  const properties = {...candidate.properties,locality:null,localadmin:null,county:null}
+  const properties = {...candidate.properties,city:null,localadmin:null,county:null}
   await expect(geocodeOpenRouteAddress(input.address,input.apiKey,
     vi.fn().mockResolvedValue(response({features:[{...candidate,properties}]})))).resolves.toMatchObject({province:'CABA'})
 })
@@ -63,8 +70,14 @@ it('prices separate outward and return journeys and verifies toll-free coverage'
   expect(result).toMatchObject({ source: 'openrouteservice', outboundKm: 10, returnKm: 12, outboundMinutes: 30, returnMinutes: 40, tolls: 0, tollsVerified: true })
   for (const [url, options] of fetcher.mock.calls) {
     expect(url).not.toContain(input.apiKey)
+    expect(new URL(url).origin).toBe('https://api.heigit.org')
     expect(options.headers.Authorization).toBe(input.apiKey)
   }
+  const search = new URL(fetcher.mock.calls[0][0])
+  expect(search.pathname).toBe('/photon/v1/api')
+  expect(search.searchParams.get('countrycode')).toBe('AR')
+  expect(search.searchParams.get('layer')).toBe('house')
+  expect(search.searchParams.get('q')).toContain('Pavon 2012')
   const outward = JSON.parse(fetcher.mock.calls[2][1].body)
   const back = JSON.parse(fetcher.mock.calls[3][1].body)
   expect(outward.options.avoid_features).toContain('tollways')
@@ -81,7 +94,7 @@ it.each(['missing', 'charged', 'partial'])('does not certify zero tolls when evi
 })
 it.each(['wrong-number', 'street-only', 'ambiguous', 'low-confidence'])('rejects an unreliable geocode (%s)', async kind => {
   const candidate = point(kind === 'wrong-number' ? '2014' : '2012')
-  if (kind === 'street-only') candidate.properties.layer = 'street'
+  if (kind === 'street-only') candidate.properties.type = 'street'
   if (kind === 'low-confidence') candidate.properties.confidence = 0.4
   const features = kind === 'ambiguous' ? [candidate, point('2012', -58.8)] : [candidate]
   await expect(geocodeOpenRouteAddress(input.address, input.apiKey, vi.fn().mockResolvedValue(response({ features })))).rejects.toThrow('address_ambiguous')

@@ -35,8 +35,8 @@ describe('transactional scheduling capacity', () => {
       requestIds.push(requestId)
       jobIds.push(jobId)
       await database.query(
-        `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status)
-         values($1,$2,$3,$4,'assigned')`,
+        `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status)
+         values(current_date + 7,$1,$2,$3,$4,'assigned')`,
         [
           requestId,
           fixture.accounts.customerA.entityId,

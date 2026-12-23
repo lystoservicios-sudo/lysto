@@ -10,7 +10,7 @@ describe('financial exceptions',()=>{
   let category:string,issue:string
   async function job(withProfessional=true){
     const request=randomUUID(),id=randomUUID();requests.push(request);jobs.push(id)
-    await db.query(`insert into public.service_requests(id,customer_id,category_id,issue_type_id,status) values($1,$2,$3,$4,'assigned')`,[request,fixture.accounts.customerA.entityId,category,issue])
+    await db.query(`insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status) values(current_date + 7,$1,$2,$3,$4,'assigned')`,[request,fixture.accounts.customerA.entityId,category,issue])
     await db.query(`insert into public.jobs(id,request_id,customer_id,professional_id,status) values($1,$2,$3,$4,$5)`,[id,request,fixture.accounts.customerA.entityId,withProfessional?fixture.accounts.professionalApproved.entityId:null,withProfessional?'confirmed':'pending_assignment'])
     return {request,id}
   }

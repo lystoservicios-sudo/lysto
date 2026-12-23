@@ -21,6 +21,7 @@ import {
 } from '@/lib/security/rate-limit'
 import { requireNewRequests } from '@/lib/release/runtime-switches'
 import { isCustomerVisitWindowAvailable, visitWindowStartsAt } from '@/lib/scheduling/customer-visit'
+import { earliestCustomerVisitDay } from '@/lib/scheduling/customer-booking-notice'
 import {
   applyOwnerMaintenanceTestPrice,
   confirmNoMaterialsForOwnerTest,
@@ -97,6 +98,10 @@ export async function POST(request: Request) {
     const departureTime = visitWindowStartsAt(body.preferredDate, body.timeWindow)
     if (session.role === 'customer' && !isCustomerVisitWindowAvailable(departureTime, now)) throw new Error('booking_notice_required')
     if (Date.parse(departureTime) < now.getTime()) throw new Error('invalid_departure_time')
+    // Quotes accepted through submit_service_quote_v2 keep the weekday rule.
+    // Automatic requests have their own 30-hour window and API.
+    if ((session.role === 'admin' || body.save) && body.preferredDate < earliestCustomerVisitDay(now))
+      throw new Error('booking_notice_required')
     const policyRecord = await getQuotePolicyRecord(session.client)
     const policy = policyRecord.policy
     let route: z.infer<typeof routeSchema> | undefined = body.manualRoute

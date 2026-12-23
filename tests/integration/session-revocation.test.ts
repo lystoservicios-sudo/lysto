@@ -38,7 +38,7 @@ describe('effective session revocation and administrative MFA', () => {
     })
     await database.connect()
     await database.query(
-      "insert into public.service_requests(id,customer_id,category_id,issue_type_id,status) select $1,$2,c.id,i.id,'pending_assignment' from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'",
+      "insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status) select current_date + 7,$1,$2,c.id,i.id,'pending_assignment' from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'",
       [requestId, fixture.accounts.customerA.entityId]
     )
     await database.query(
@@ -182,7 +182,10 @@ describe('effective session revocation and administrative MFA', () => {
     expect(page.headers.get('location')).toBe('/seguridad')
     const anonymous = await fetch(new URL('/seguridad', app!.baseURL), { redirect: 'manual' })
     expect([303, 307]).toContain(anonymous.status)
-    expect(anonymous.headers.get('location')).toBe('/login')
+    expect(anonymous.headers.get('location')).toBe('/equipo/login')
+    const customer = await fetch(new URL('/seguridad?next=%2Fapp', app!.baseURL), { redirect: 'manual' })
+    expect([303, 307]).toContain(customer.status)
+    expect(customer.headers.get('location')).toBe('/login')
   })
   it('enrolls and verifies a real authenticator through the browser without persisting setup material', async () => {
     const browser = await chromium.launch({ headless: true })
@@ -329,7 +332,7 @@ describe('effective session revocation and administrative MFA', () => {
       ).json()
     ).toEqual([{ id: paymentId }])
     await database!.query(
-      "insert into public.service_requests(id,customer_id,category_id,issue_type_id,status) select $1,customer_id,category_id,issue_type_id,'pending_assignment' from public.service_requests where id=$2",
+      "insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status) select current_date + 7,$1,customer_id,category_id,issue_type_id,'pending_assignment' from public.service_requests where id=$2",
       [nextRequestId, requestId]
     )
     await database!.query(
@@ -393,7 +396,9 @@ describe('effective session revocation and administrative MFA', () => {
       cookie = await fixtureCookieHeader(a)
     const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
     expect(claims.exp).toBeGreaterThan(Date.now() / 1000)
-    expect((await http('/auth/logout', 'customerA', 'POST', cookie)).status).toBe(303)
+    const logout = await http('/auth/logout', 'customerA', 'POST', cookie)
+    expect(logout.status).toBe(303)
+    expect(logout.headers.get('location')).toBe(new URL('/login?logout=success', app!.baseURL).href)
     try {
       expect(await (await raw('rpc/get_session_context', token, {})).json()).toBeNull()
       expect(

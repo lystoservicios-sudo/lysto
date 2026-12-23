@@ -134,7 +134,8 @@ test('Pedir reuses the owned room, only one real floor and safely reviews an una
     // This case proves fail-closed handling, not a simulated ready payment.
     expect(['needs_review', 'unavailable']).toContain(preview.status)
     await expect(page.getByRole('button', { name: 'Pagar', exact: true })).toBeDisabled()
-    await expect(page.getByText(/También cuando|Cuando está encendido/)).toBeVisible()
+    await page.getByText('Datos de la visita', { exact: true }).click()
+    await expect(page.getByText(/Cuando está encendido/)).toBeVisible()
     const submitted = response.request().postDataJSON()
     expect(submitted).toMatchObject({ equipmentId: equipment.id, homeId: home.id, floorId, roomId, addressId: address.id, answers: { symptom_context: 'while_on' } })
     expect(response.request().headers()['x-lysto-customer-id']).toBe(actor)

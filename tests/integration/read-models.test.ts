@@ -60,7 +60,7 @@ describe('session-bound read models', () => {
           ]
         )
         await database.query(
-          `insert into public.service_requests(id,customer_id,equipment_id,category_id,issue_type_id,status,created_at,address_id) select $1,$2,$3,c.id,i.id,$4,$5,$6 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
+          `insert into public.service_requests(preferred_date,id,customer_id,equipment_id,category_id,issue_type_id,status,created_at,address_id) select current_date + 7,$1,$2,$3,c.id,i.id,$4,$5,$6 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
           [
             request,
             customer,
@@ -243,7 +243,7 @@ describe('session-bound read models', () => {
         [[a.entityId, b.entityId]]
       )
       await database.query(
-        "insert into public.service_requests(customer_id,category_id,issue_type_id,status,created_at) select c.id,i.category_id,i.id,'draft',now()-s.n*interval '1 second' from public.customer_profiles c cross join generate_series(1,5000) s(n) cross join public.service_issue_types i where c.id=any($1::uuid[]) and i.slug='mantenimiento'",
+        "insert into public.service_requests(preferred_date,customer_id,category_id,issue_type_id,status,created_at) select current_date + 7,c.id,i.category_id,i.id,'draft',now()-s.n*interval '1 second' from public.customer_profiles c cross join generate_series(1,5000) s(n) cross join public.service_issue_types i where c.id=any($1::uuid[]) and i.slug='mantenimiento'",
         [[a.entityId, b.entityId]]
       )
       await database.query(

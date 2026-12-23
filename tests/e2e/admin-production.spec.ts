@@ -1,4 +1,4 @@
-import { test, expect, loginAs } from './fixtures/production'
+import { test, expect, expectLogoutAndBack, loginAs } from './fixtures/production'
 
 test('operations sees its real queue and cannot discover finance tools', async ({
   page,
@@ -12,6 +12,8 @@ test('operations sees its real queue and cannot discover finance tools', async (
   await expect(tools.getByRole('link', { name: 'Pagos' })).toHaveCount(0)
   await page.reload()
   await expect(page.getByText(/Consola operativa/)).toBeVisible()
+  await page.goto('/admin/solicitudes')
+  await expectLogoutAndBack(page, '/equipo/login')
 })
 
 test('quality lands on cases and direct finance data stays forbidden', async ({

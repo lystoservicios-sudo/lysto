@@ -36,11 +36,11 @@ describe('authenticated professional pages', () => {
       [equipmentId, customer, addressId]
     )
     await database.query(
-      `insert into public.service_requests(id,customer_id,equipment_id,category_id,issue_type_id,status,address_id) select $1,$2,$3,c.id,i.id,'assigned',$4 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
+      `insert into public.service_requests(preferred_date,id,customer_id,equipment_id,category_id,issue_type_id,status,address_id) select current_date + 7,$1,$2,$3,c.id,i.id,'assigned',$4 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' and i.slug='mantenimiento'`,
       [requestId, customer, equipmentId, addressId]
     )
     await database.query(
-      "insert into public.jobs(id,request_id,customer_id,professional_id,status,scheduled_date,scheduled_time_window) values($1,$2,$3,$4,'confirmed',current_date + 1,'10:00 - 12:00')",
+      "insert into public.jobs(id,request_id,customer_id,professional_id,status,scheduled_date,scheduled_time_window) values($1,$2,$3,$4,'confirmed',current_date + 7,'10:00 - 12:00')",
       [jobId, requestId, customer, fixture.accounts.professionalApproved.entityId]
     )
     app = await startTestApp()

@@ -2,9 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Client } from 'pg'
 import { createFixtureAccounts, type AccountName } from './fixtures'
 import { fixtureCookieHeader, startTestApp } from './http'
+import { selectFixtureLocation } from './location-fixture'
 import { assertTestEnvironment, readTestIdentity } from '../../scripts/lib/test-environment.mjs'
 import { TIME_WINDOWS } from '../../lib/domain/constants'
 import { defaultQuotePolicy } from '../../lib/pricing/service-quote'
+import { argentinaDay } from '../../lib/scheduling/customer-booking-notice'
 import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 import { createHash } from 'node:crypto'
@@ -115,7 +117,7 @@ describe('versioned service quote lifecycle', () => {
       access: {},
       equipment: { capacity: 3000, technology: 'conventional' },
       address: { street: 'Corrientes', number: '1240', city: 'CABA', province: 'CABA' },
-      preferredDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      preferredDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
       timeWindow: TIME_WINDOWS[1],
       materials: [],
       materialsConfirmed: true,
@@ -164,6 +166,17 @@ describe('versioned service quote lifecycle', () => {
         })
       ).status
     ).toBe(400)
+  })
+  it('rejects a future customer visit inside the 30-hour notice period', async () => {
+    const { issue, urgency, propertyType, access, equipment, address } = input()
+    // At 08:00 on this Argentine date the visit is always 2–26 hours away.
+    const preferredDate = argentinaDay(new Date(Date.now() + 18 * 3_600_000))
+    const response = await request('/api/pricing/quote', 'customerA', 'POST', {
+      issue, urgency, propertyType, access, equipment, address,
+      preferredDate, timeWindow: TIME_WINDOWS[0], save: true
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'booking_notice_required' })
   })
   it('requires a recorded reason for a manual route', async () => {
     const { manualRouteReason: unused, ...body } = input()
@@ -734,6 +747,7 @@ describe('versioned service quote lifecycle', () => {
       )
       const page = await context.newPage()
       await page.goto(new URL('/admin/calculadora', app!.baseURL).href)
+      const { street, number, city, province } = await selectFixtureLocation(page)
       await page
         .getByRole('textbox', { name: 'Identificador del cliente (para guardar)' })
         .fill(fixture.accounts.customerA.entityId)
@@ -763,12 +777,13 @@ describe('versioned service quote lifecycle', () => {
       const id = (await saved.json()).quoteId
       const row = (
         await database!.query(
-          'select created_by,manual_route_reason from public.service_quotes where id=$1',
+          'select created_by,manual_route_reason,address from public.service_quotes where id=$1',
           [id]
         )
       ).rows[0]
       expect(row).toMatchObject({
         created_by: fixture.accounts.operations.profileId,
+        address: { street, number, city, province },
         manual_route_reason: 'Trayecto relevado para este domicilio por el operador de prueba'
       })
       expect(

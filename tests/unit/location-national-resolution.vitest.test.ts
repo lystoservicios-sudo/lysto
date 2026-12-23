@@ -31,10 +31,10 @@ function google(location = locations[0], precision = 'ROOFTOP', country = 'AR') 
     address_components: [{ long_name: 'Argentina', short_name: country, types: ['country'] },
       { long_name: location.province, short_name: location.province, types: ['administrative_area_level_1'] }] }] }
 }
-function ors(location = locations[0], layer = 'address') {
+function ors(location = locations[0], layer = 'house') {
   return { features: [{ geometry: { type: 'Point', coordinates: [location.lon, location.lat] }, properties: {
-    label: `Belgrano 123, ${location.city}, ${location.province}, Argentina`, layer, housenumber: '123', street: 'Belgrano',
-    locality: location.city, country_a: 'ARG', region: location.province, accuracy: 'point', confidence: 1, match_type: 'exact'
+    label: `Belgrano 123, ${location.city}, ${location.province}, Argentina`, type: layer, housenumber: '123', street: 'Belgrano',
+    city: location.city, countrycode: 'AR', state: location.province, accuracy: 'point', confidence: 1, match_type: 'exact'
   } }] }
 }
 beforeEach(() => { state.georef.mockReset(); state.rpc.mockReset(); vi.stubEnv('OPENROUTESERVICE_API_KEY', '') })
@@ -125,8 +125,8 @@ describe('verified national addresses without expanding commercial coverage', ()
     await expect(resolveArgentineAddress(selection(locations[1]), { orsApiKey: 'fixture', orsFetcher })).resolves.toMatchObject({
       province: 'Santa Fe', latitude: locations[1].lat, longitude: locations[1].lon, source: 'georef_openrouteservice' })
     const url = new URL(String(orsFetcher.mock.calls[1][0]))
-    expect(url.pathname).toBe('/geocode/search/structured'); expect(url.searchParams.get('region')).toBe('Santa Fe')
-    expect(url.searchParams.get('locality')).toBe('Rosario')
+    expect(url.pathname).toBe('/photon/v1/structured'); expect(url.searchParams.get('state')).toBe('Santa Fe')
+    expect(url.searchParams.get('city')).toBe('Rosario')
   })
   it('rejects a missing address point instead of substituting a city centroid', async () => {
     state.georef.mockResolvedValue([official(locations[0], false)])

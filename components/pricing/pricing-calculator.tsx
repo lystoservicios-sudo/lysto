@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Field, Input } from '@/components/ui/input'
 import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
 import { AIR_CONDITIONING_ISSUES, TIME_WINDOWS } from '@/lib/domain/constants'
+import { CUSTOMER_BOOKING_NOTICE, earliestCustomerVisitDay } from '@/lib/scheduling/customer-booking-notice'
 import {
   calculateServiceQuote,
   defaultQuotePolicy,
@@ -19,10 +20,6 @@ import { QuoteBreakdown } from './quote-breakdown'
 import { SavedQuotes } from './saved-quotes'
 import { ServiceOffers } from './service-offers'
 
-const tomorrow = () =>
-  new Date(Date.now() + 86400000).toLocaleDateString('en-CA', {
-    timeZone: 'America/Argentina/Buenos_Aires'
-  })
 const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm'
 export function PricingCalculator({
   canFinance = false,
@@ -45,7 +42,7 @@ export function PricingCalculator({
     street: '', number: '', city: '', province: ''
   })
   const [locationProof, setLocationProof] = useState('')
-  const [date, setDate] = useState(tomorrow)
+  const [date, setDate] = useState(() => earliestCustomerVisitDay())
   const [timeWindow, setTimeWindow] = useState<string>(TIME_WINDOWS[1])
   const [customerId, setCustomerId] = useState('')
   const [policy, setPolicy] = useState<QuotePolicy>(defaultQuotePolicy)
@@ -373,12 +370,14 @@ export function PricingCalculator({
               <Field label="Fecha">
                 <Input
                   type="date"
+                  min={earliestCustomerVisitDay()}
                   value={date}
                   onChange={(e) => {
                     setDate(e.target.value)
                     setRouteConfirmed(false)
                   }}
                 />
+                <span className="text-xs text-slate-600">{CUSTOMER_BOOKING_NOTICE}</span>
               </Field>
               <Field label="Franja">
                 <select
@@ -773,7 +772,7 @@ export function PricingCalculator({
                 setAddress(row.address)
                 setLocationProof('')
                 setCustomerId(row.customer_id)
-                setDate(tomorrow())
+                setDate(earliestCustomerVisitDay())
                 setMaterialPrice(row.input.materials?.[0]?.unitPrice ?? 0)
                 setMaterialQuantity(row.input.materials?.[0]?.quantity ?? 1)
                 setMaterialDescription(

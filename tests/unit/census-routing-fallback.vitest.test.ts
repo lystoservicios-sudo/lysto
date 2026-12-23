@@ -7,7 +7,7 @@ const address = 'CALLE 23 5871, Berazategui Oeste, Buenos Aires, Argentina'
 function provider(census: unknown[] = [localityWithoutPoint, censusAddressPoint], exact: unknown[] = [localityWithoutPoint]) {
   return vi.fn(async (request: RequestInfo | URL) => {
     const url = new URL(String(request))
-    if (url.hostname === 'api.openrouteservice.org') return Response.json({ features: [] })
+    if (url.hostname === 'api.heigit.org') return Response.json({ features: [] })
     expect(url.origin).toBe('https://apis.datos.gob.ar')
     const isCensus = url.searchParams.has('localidad_censal')
     if (isCensus) {
@@ -89,8 +89,8 @@ describe('exact official census house-number routing fallback', () => {
       }
       if (url.pathname.endsWith('/structured')) return Response.json({ features: [{
         geometry: { type: 'Point', coordinates: [censusAddressPoint.ubicacion.lon, censusAddressPoint.ubicacion.lat] },
-        properties: { label: censusAddressPoint.nomenclatura, layer: 'address', housenumber: '5871', street: 'CALLE 23',
-          locality: 'Berazategui', region: 'Buenos Aires', country_a: 'ARG', confidence: 1, accuracy: 'point', match_type: 'exact' }
+        properties: { label: censusAddressPoint.nomenclatura, type: 'house', housenumber: '5871', street: 'CALLE 23',
+          city: 'Berazategui', state: 'Buenos Aires', countrycode: 'AR', confidence: 1, accuracy: 'point', match_type: 'exact' }
       }] })
       return base(request)
     })
@@ -98,7 +98,7 @@ describe('exact official census house-number routing fallback', () => {
       coordinateSource: 'openrouteservice', precision: 'rooftop'
     })
     const structured = fetcher.mock.calls.map(([request]) => new URL(String(request))).find(url => url.pathname.endsWith('/structured'))
-    expect(structured?.searchParams.get('locality')).toBe('Berazategui')
+    expect(structured?.searchParams.get('city')).toBe('Berazategui')
     expect(JSON.stringify(warning.mock.calls)).not.toContain('private-provider-details')
   })
 })

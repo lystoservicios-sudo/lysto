@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 
-import { test, expect, loginAs } from './fixtures/production'
+import { test, expect, expectLogoutAndBack, loginAs } from './fixtures/production'
 import { assertTestEnvironment, readTestIdentity } from '../../scripts/lib/test-environment.mjs'
 
 test('customer registration shows the approved legal consent without granting a professional account', async ({ page }) => {
   await page.goto('/registro')
   await expect(page.getByRole('heading', { name: 'Creá tu cuenta' })).toBeVisible()
+  await expect(page.locator('.m-site')).toHaveCount(0)
   await page.getByLabel('Nombre', { exact: true }).fill('Cliente')
   await page.getByLabel('Apellido', { exact: true }).fill('Prueba')
   await page.getByLabel('Teléfono', { exact: true }).fill('+54 9 11 1234 5678')
@@ -40,6 +41,8 @@ test('customer reloads the live dashboard and empty request history', async ({
   await page.goto('/app/solicitudes')
   await expect(page.getByRole('heading', { name: 'Mis solicitudes' })).toBeVisible()
   await expect(page.getByText('Todavía no tenés solicitudes')).toBeVisible()
+  await page.goto('/app/mas')
+  await expectLogoutAndBack(page, '/login')
 })
 
 test('a customer cannot load another customer identifier and can recover an unknown route', async ({ page, accounts }) => {
@@ -90,8 +93,8 @@ test('customer sees a paid confirmed visit, updated agenda and one persisted rev
       [equipmentId, accounts.accounts.customerA.entityId, addressId, config.category_id]
     )
     await db.query(
-      `insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id,equipment_id)
-       values($1,$2,$3,$4,'assigned',$5,$6)`,
+      `insert into public.service_requests(preferred_date,id,customer_id,category_id,issue_type_id,status,address_id,equipment_id)
+       values('2030-09-18',$1,$2,$3,$4,'assigned',$5,$6)`,
       [
         requestId,
         accounts.accounts.customerA.entityId,
