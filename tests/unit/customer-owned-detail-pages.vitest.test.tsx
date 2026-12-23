@@ -49,7 +49,7 @@ describe.each([
     expect(boundary.session).toHaveBeenCalledWith('customer')
     expect(calls).toEqual([{ table: 'jobs', select: 'id', filters: [[field, owned[field]], ['customer_id', owner]] }])
     expect(page.type).toBe(JobQuotePanel)
-    expect(page.props).toEqual({ [prop]: owned[field] })
+    expect(page.props).toEqual({ [prop]: owned[field], customerJobId: owned.id })
   })
 
   it('uses the local 404 for a valid id belonging to another customer', async () => {

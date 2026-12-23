@@ -8,14 +8,16 @@ import styles from './customer-service-detail.module.css'
 
 const ars = (value: number) => value.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
 
-export function ManagedRequestConfirmation({ summary, jobId, professionalName, address, onConfirmed, onRefresh }: {
+export function ManagedRequestConfirmation({ summary, jobId, professionalName, address, onConfirmed, onRefresh, reloadInProgress = false, reloadError = '' }: {
   summary: ManagedRequestSummary; jobId?: string; professionalName?: string | null; address?: string | null
+  reloadInProgress?: boolean; reloadError?: string
   onConfirmed: () => void; onRefresh: () => void
 }) {
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [message, setMessage] = useState('')
+  const blocked = busy || uncertain || reloadInProgress || Boolean(reloadError)
   const pending = useRef(false)
   const mounted = useRef(false)
   const generation = useRef(0)
@@ -29,7 +31,7 @@ export function ManagedRequestConfirmation({ summary, jobId, professionalName, a
   }, [summary])
 
   async function confirm() {
-    if (!consent || !summary.canAccept || pending.current || uncertain) return
+    if (!consent || !summary.canAccept || pending.current || blocked) return
     const current = generation.current
     const active = () => mounted.current && generation.current === current
     pending.current = true; setBusy(true); setMessage('')
@@ -43,6 +45,7 @@ export function ManagedRequestConfirmation({ summary, jobId, professionalName, a
       const body = await response.json()
       if (!active()) return
       if (!response.ok || !body.managedRequest?.summary?.acceptedAt) throw new Error('confirmation_unverified')
+      setConsent(false)
       setMessage('Servicio confirmado. Preparando el pago…')
       if (jobId) {
         try {
@@ -80,11 +83,14 @@ export function ManagedRequestConfirmation({ summary, jobId, professionalName, a
     </section>
     {summary.canAccept ? <section className={styles.section}>
       <h2>Confirmá el servicio</h2><p>El servicio ya tiene un técnico asignado. Revisá el alcance, la visita y el importe antes de continuar.</p>
-      <label className="flex items-start gap-3 py-4 text-sm"><input type="checkbox" checked={consent} disabled={busy || uncertain} onChange={event => setConsent(event.target.checked)} className="mt-1 h-5 w-5 shrink-0" />Acepto el servicio, el horario y el precio total indicado.</label>
-      <button className={styles.primaryButton} disabled={!consent || busy || uncertain} onClick={() => void confirm()}>{busy ? 'Preparando pago…' : 'Confirmar y pagar'}</button>
+      <label className="flex items-start gap-3 py-4 text-sm"><input type="checkbox" checked={consent} disabled={blocked} onChange={event => setConsent(event.target.checked)} className="mt-1 h-5 w-5 shrink-0" />Acepto el servicio, el horario y el precio total indicado.</label>
+      <button className={styles.primaryButton} disabled={!consent || blocked} onClick={() => void confirm()}>{busy ? 'Preparando pago…' : 'Confirmar y pagar'}</button>
       <p className={styles.muted}>El pago se completa con Mercado Pago. Confirmar el servicio por sí solo no realiza ningún cobro.</p>
-    </section> : <section className={styles.section}><h2>Revisá el estado del servicio</h2><p>Esta solicitud no está disponible para confirmar con los datos actuales. Actualizá el estado o contactá a Lysto.</p><button className={styles.secondaryButton} disabled={busy} onClick={onRefresh}>Actualizar estado</button></section>}
-    {message ? <p role="status" className={styles.notice}>{message}</p> : null}
-    {uncertain ? <button className={styles.secondaryButton} onClick={onRefresh}>Consultar estado</button> : null}
+    </section> : <section className={styles.section}><h2>Revisá el estado del servicio</h2><p>Esta solicitud no está disponible para confirmar con los datos actuales. Actualizá el estado o contactá a Lysto.</p><button className={styles.secondaryButton} disabled={busy || reloadInProgress} onClick={onRefresh}>Actualizar estado</button></section>}
+    {reloadInProgress ? <p role="status" className={styles.notice}>Verificando el estado del servicio…</p>
+      : reloadError ? <p role="alert" className={styles.notice}>{reloadError} Consultá el estado antes de continuar.</p>
+      : message ? <p role="status" className={styles.notice}>{message}</p> : null}
+    {summary.canAccept && (uncertain || reloadError) && <button className={styles.secondaryButton} disabled={busy || reloadInProgress} onClick={onRefresh}>Consultar estado</button>}
+    {!busy && <Link className={styles.actionRow} href={jobId ? `/app/ayuda/nueva?jobId=${jobId}` : '/app/ayuda'}>Ayuda con este servicio</Link>}
   </div>
 }

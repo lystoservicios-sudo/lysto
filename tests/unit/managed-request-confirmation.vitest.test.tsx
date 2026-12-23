@@ -8,6 +8,23 @@ const request: ManagedRequestSummary = { id: '00000000-0000-4000-8000-0000000000
   startsAt: '2027-01-10T13:00:00Z', durationMinutes: 60, acceptedAt: null, canAccept: false,
   assignmentVersion: 1, scheduleVersion: 2 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+it.each([true, false])('offers help for a managed service before accepting it (canAccept %s)', (canAccept) => {
+  render(<ManagedRequestConfirmation summary={{ ...request, canAccept }} jobId="job-a" onConfirmed={vi.fn()} onRefresh={vi.fn()} />)
+  expect(screen.getByRole('link', { name: 'Ayuda con este servicio' }).getAttribute('href')).toBe('/app/ayuda/nueva?jobId=job-a')
+})
+it('blocks a second confirmation when reloading the accepted service fails and lets the customer retry', () => {
+  const onRefresh = vi.fn()
+  const props = { summary: { ...request, canAccept: true }, jobId: 'job-a', onConfirmed: vi.fn(), onRefresh }
+  const view = render(<ManagedRequestConfirmation {...props} />)
+  fireEvent.click(screen.getByRole('checkbox'))
+  view.rerender(<ManagedRequestConfirmation {...props} reloadInProgress />)
+  expect((screen.getByRole('button', { name: 'Confirmar y pagar' }) as HTMLButtonElement).disabled).toBe(true)
+  view.rerender(<ManagedRequestConfirmation {...props} reloadError="No pudimos actualizar el servicio." />)
+  expect(screen.getByRole('alert').textContent).toMatch(/actualizar el servicio/)
+  expect((screen.getByRole('button', { name: 'Confirmar y pagar' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar estado' }))
+  expect(onRefresh).toHaveBeenCalledOnce()
+})
 it('does not allow confirmation or payment when the assigned service is unavailable', () => {
   render(<ManagedRequestConfirmation summary={request} onConfirmed={vi.fn()} onRefresh={vi.fn()} />)
   expect(screen.queryByRole('button', { name: 'Confirmar y pagar' })).toBeNull()

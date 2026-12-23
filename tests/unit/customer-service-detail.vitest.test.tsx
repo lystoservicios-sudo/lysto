@@ -110,6 +110,46 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 async function open() { render(<JobQuotePanel jobId={jobId} />); await screen.findByRole('heading', { level: 1, name: /Reparación de aire|Pago del servicio/ }) }
 
 describe('customer adaptive service detail', () => {
+  it('does not present a different service when the customer detail response no longer matches the route', async () => {
+    render(<JobQuotePanel requestId={photoId} customerJobId={extraId} />)
+    await screen.findByText(/No pudimos verificar el servicio seleccionado/)
+    expect(screen.queryByText('Aire del living')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ayuda con este servicio' }).getAttribute('href')).toBe('/app/ayuda/nueva?jobId=' + extraId)
+  })
+  it('keeps the managed request locked after a confirmation followed by a failed status read', async () => {
+    const summary = { id: photoId, version: 1, assignmentVersion: 1, scheduleVersion: 1, title: 'Visita acordada',
+      startsAt: visit.startsAt, durationMinutes: 120, total: 20000, canAccept: true, acceptedAt: null }
+    Object.assign(data, { managedRequest: summary })
+    mutate = async url => {
+      if (url.includes('managed-request/confirm')) {
+        queryFailure = true
+        return Response.json({ managedRequest: { summary: { ...summary, acceptedAt: visit.startsAt } } })
+      }
+      return Response.json({}, { status: 503 })
+    }
+    render(<JobQuotePanel jobId={jobId} customerJobId={jobId} />)
+    fireEvent.click(await screen.findByRole('checkbox'))
+    const pay = screen.getByRole('button', { name: 'Confirmar y pagar' }) as HTMLButtonElement
+    fireEvent.click(pay)
+    await screen.findByRole('alert')
+    expect(pay.disabled).toBe(true)
+    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+    queryFailure = false
+    data = fixture('confirmed')
+    fireEvent.click(screen.getByRole('button', { name: 'Consultar estado' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirmar y pagar' })).toBeNull())
+    expect(fetcher.mock.calls.filter(([url]) => String(url).includes('managed-request/confirm'))).toHaveLength(1)
+  })
+  it('shows customer recovery and a scoped help link even when the initial detail read fails', async () => {
+    queryFailure = true
+    render(<JobQuotePanel requestId={photoId} customerJobId={jobId} />)
+    expect(screen.queryByText('Presupuesto y adicionales')).toBeNull()
+    await screen.findByRole('heading', { name: 'No pudimos consultar el servicio' })
+    expect(screen.getByRole('link', { name: 'Ayuda con este servicio' }).getAttribute('href')).toBe('/app/ayuda/nueva?jobId=' + jobId)
+    queryFailure = false
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a consultar el servicio' }))
+    await screen.findByRole('heading', { name: /Reparación de aire/ })
+  })
   it('uses neutral confirmation copy for an automatically assigned service', async () => {
     data = fixture('confirmed')
     Object.assign(data.job, {contractSource:'automatic_customer_request',requestStatus:'pending_payment'})

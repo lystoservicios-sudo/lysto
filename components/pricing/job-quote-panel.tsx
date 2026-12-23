@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { jobStatusLabels } from '@/lib/domain/job-status-labels'
 import type { JobStatus } from '@/lib/domain/types'
@@ -55,11 +56,11 @@ type JobData = CustomerServiceDetailData & {
   extras: Extra[]
 }
 
-export function JobQuotePanel({ jobId, requestId }: { jobId?: string; requestId?: string }) {
+export function JobQuotePanel({ jobId, requestId, customerJobId }: { jobId?: string; requestId?: string; customerJobId?: string }) {
   const routeIdentity = jobId ? `job:${jobId}` : `request:${requestId ?? ''}`
   const [loadedIdentity, setLoadedIdentity] = useState<string | null>(null)
   const loadedIdentityRef = useRef<string | null>(null)
-  const [actorRole, setActorRole] = useState<string | null>(null)
+  const [actorRole, setActorRole] = useState<string | null>(customerJobId ? 'customer' : null)
   const [data, setData] = useState<JobData | null>(null),
     [message, setMessage] = useState('Cargando presupuesto…'),
     [revision, setRevision] = useState(0),
@@ -78,11 +79,14 @@ export function JobQuotePanel({ jobId, requestId }: { jobId?: string; requestId?
   useEffect(() => {
     let active = true
     fetch(
-      `/api/pricing/job?${jobId ? `jobId=${encodeURIComponent(jobId)}` : `requestId=${encodeURIComponent(requestId ?? '')}`}`
+      `/api/pricing/job?${jobId ? `jobId=${encodeURIComponent(jobId)}` : `requestId=${encodeURIComponent(requestId ?? '')}`}`,
+      { cache: 'no-store', signal: AbortSignal.timeout(25000) }
     )
       .then(async (response) => {
         const body = await response.json()
-        if (!response.ok) throw new Error(body.error)
+        if (!response.ok) throw new Error(body.error || 'No pudimos actualizar el servicio.')
+        if (customerJobId && (body.role !== 'customer' || body.job?.id !== customerJobId))
+          throw new Error('No pudimos verificar el servicio seleccionado. Volvé a Servicios.')
         if (active) {
           setData(body)
           const requestedIdentity = jobId ? `job:${jobId}` : `request:${requestId ?? ''}`
@@ -99,7 +103,8 @@ export function JobQuotePanel({ jobId, requestId }: { jobId?: string; requestId?
           setData(current => current?.role === 'customer' && retainCustomerData ? current : null)
           loadedIdentityRef.current = requestedIdentity
           setLoadedIdentity(requestedIdentity)
-          setMessage(error.message)
+          setMessage(error instanceof Error && error.name === 'Error' && error.message
+            ? error.message : 'No pudimos actualizar el servicio. Revisá tu conexión e intentá otra vez.')
         }
       })
       .finally(() => {
@@ -108,7 +113,7 @@ export function JobQuotePanel({ jobId, requestId }: { jobId?: string; requestId?
     return () => {
       active = false
     }
-  }, [jobId, requestId, revision])
+  }, [jobId, requestId, customerJobId, revision])
   const currentJobId = data?.job.id
   useEffect(() => {
     if (!currentJobId) return
@@ -207,6 +212,7 @@ export function JobQuotePanel({ jobId, requestId }: { jobId?: string; requestId?
       key={`${data.managedRequest.id}:${data.managedRequest.version}:${data.managedRequest.assignmentVersion}:${data.managedRequest.scheduleVersion}`}
       summary={data.managedRequest} jobId={data.job.id} professionalName={data.job.professionalName}
       address={data.customerService?.addressLabel ?? null}
+      reloadError={message} reloadInProgress={customerReloading}
       onRefresh={() => { setCustomerReloading(true); setRevision(value => value + 1) }}
       onConfirmed={() => { window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#pago`); setCustomerReloading(true); setRevision(value => value + 1) }}
     />
@@ -214,7 +220,15 @@ export function JobQuotePanel({ jobId, requestId }: { jobId?: string; requestId?
   }
   if (actorRole === 'customer') {
     const failed = loadedIdentity === routeIdentity && Boolean(message) && !customerReloading
-    return <div className="space-y-4" aria-busy={!failed}><h1 className="text-2xl font-bold">{failed ? 'No pudimos consultar el servicio' : 'Consultando el servicio'}</h1>{failed ? <><p role="status" className="text-sm text-slate-600">{message}</p><Button onClick={() => { setCustomerReloading(true); setRevision(value => value + 1) }}>Volver a consultar el servicio</Button></> : <p className="text-sm text-slate-600">Verificamos los datos del servicio seleccionado.</p>}</div>
+    return <div className="space-y-4" aria-busy={!failed}>
+      <h1 className="text-2xl font-bold">{failed ? 'No pudimos consultar el servicio' : 'Consultando el servicio'}</h1>
+      {failed ? <>
+        <p role="status" className="text-sm text-slate-600">{message}</p>
+        <Button onClick={() => { setCustomerReloading(true); setRevision(value => value + 1) }}>Volver a consultar el servicio</Button>
+        {customerJobId && <Link className="block py-3 underline" href={`/app/ayuda/nueva?jobId=${customerJobId}`}>Ayuda con este servicio</Link>}
+        <Link className="block py-3 underline" href="/app/trabajos">Volver a tus servicios</Link>
+      </> : <p className="text-sm text-slate-600">Verificamos los datos del servicio seleccionado.</p>}
+    </div>
   }
   return (
     <div className="space-y-5">

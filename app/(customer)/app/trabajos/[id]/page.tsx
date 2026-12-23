@@ -21,5 +21,5 @@ export default async function CustomerJobDetailPage({
       return result.data
     }, () => { throw new ApiError('service_unavailable') })
   if (!job) notFound()
-  return <JobQuotePanel jobId={id} />
+  return <JobQuotePanel jobId={id} customerJobId={job.id} />
 }
