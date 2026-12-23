@@ -40,13 +40,22 @@ insert into public.customer_home_rooms(id,home_id,floor_id,customer_id,name,kind
 insert into public.customer_equipment_placements(equipment_id,home_id,room_id,customer_id,wall,wall_offset,height)
 select e.id,'97400000-0000-4000-8000-000000000001','97600000-0000-4000-8000-000000000001',e.customer_id,'north',0.5,2
 from public.customer_equipment e where e.customer_id='97100000-0000-4000-8000-000000000001';
-insert into public.service_requests(id,customer_id,category_id,issue_type_id,address_id,equipment_id,visit_address_id,visit_address_snapshot,context_snapshot,contract_source)
+-- At 10:00 two local dates from today there are always more than 30 hours of notice.
+insert into public.service_requests(id,customer_id,category_id,issue_type_id,address_id,equipment_id,visit_address_id,visit_address_snapshot,context_snapshot,contract_source,preferred_date,preferred_time_window)
 select '97700000-0000-4000-8000-000000000001','97100000-0000-4000-8000-000000000001',c.id,i.id,
   '97200000-0000-4000-8000-000000000001','97300000-0000-4000-8000-000000000001','97200000-0000-4000-8000-000000000002',
-  '{"reference":"Contracted access snapshot"}','{"home":{"id":"97400000-0000-4000-8000-000000000001"}}','automatic_customer_request'
+  '{"reference":"Contracted access snapshot"}','{"home":{"id":"97400000-0000-4000-8000-000000000001"}}','automatic_customer_request',
+  (statement_timestamp() at time zone 'America/Argentina/Buenos_Aires')::date + 2,'10:00 – 12:00'
 from public.service_categories c join public.service_issue_types i on i.category_id=c.id where c.slug='aire_acondicionado' order by i.sort_order,i.id limit 1;
-insert into public.service_requests(id,customer_id,category_id,issue_type_id,address_id)
-select ('97700000-0000-4000-8000-00000000000'||n)::uuid,r.customer_id,r.category_id,r.issue_type_id,r.address_id
+select ok((select booking_not_before is null and booking_not_before_at between now() + interval '30 hours' and clock_timestamp() + interval '30 hours'
+  from public.service_requests where id='97700000-0000-4000-8000-000000000001'),'Automatic requests use 30 hours from submission');
+select throws_ok($$update public.service_requests
+  set preferred_date=(booking_not_before_at at time zone 'America/Argentina/Buenos_Aires')::date - 1
+  where id='97700000-0000-4000-8000-000000000001'$$,'22023','booking_notice_required','Automatic visits cannot be moved before their cutoff');
+-- Requests without the automatic contract still use the weekday rule.
+insert into public.service_requests(id,customer_id,category_id,issue_type_id,address_id,preferred_date,preferred_time_window)
+select ('97700000-0000-4000-8000-00000000000'||n)::uuid,r.customer_id,r.category_id,r.issue_type_id,r.address_id,
+  private.minimum_customer_visit_date(now() + interval '24 hours'),r.preferred_time_window
 from public.service_requests r cross join generate_series(2,3) n where r.id='97700000-0000-4000-8000-000000000001';
 insert into public.jobs(id,request_id,customer_id,professional_id)
 select ('97800000-0000-4000-8000-00000000000'||n)::uuid,('97700000-0000-4000-8000-00000000000'||n)::uuid,

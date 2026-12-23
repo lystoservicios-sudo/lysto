@@ -17,7 +17,7 @@ insert into public.service_quotes(id,customer_id,address,input,quote,preferred_d
 '{"street":"San Martín","number":"932","city":"Vicente López","province":"Buenos Aires"}',
 '{"issue":"mantenimiento","timeSince":"days","urgency":"flexible","propertyType":"office","access":{},"materialsConfirmed":true}',
 '{"total":130000,"calculatorSubtotal":100000,"safetyRate":0.3,"professionalAmount":106600,"platformFee":23400,"platformContribution":15600,"coverage":"covered","scope":"Mantenimiento","route":{"source":"manual","tollsVerified":true}}',
-current_date+1,'10:00 – 12:00','ready',now()+interval '30 minutes');
+private.minimum_customer_visit_date(now() + interval '24 hours'),'10:00 – 12:00','ready',now()+interval '30 minutes');
 select pg_temp.fixture_set_config('request.jwt.claims','{"sub":"c3140000-0000-4000-8000-000000000001","role":"authenticated","app_metadata":{"app_role":"customer"}}',true);
 
 set local role authenticated;

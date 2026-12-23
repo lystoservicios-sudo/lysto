@@ -18,6 +18,7 @@ do $$
 declare
   v_category uuid;
   v_issue uuid;
+  v_visit_date date := private.minimum_customer_visit_date(now() + interval '24 hours');
 begin
   select id into v_category from public.service_categories where slug='aire_acondicionado';
   select id into v_issue from public.service_issue_types where category_id=v_category order by sort_order,id limit 1;
@@ -30,13 +31,15 @@ begin
     ('75200000-0000-4000-8000-000000000001','75000000-0000-4000-8000-000000000002','approved');
   insert into public.customer_addresses(id,customer_id,street,number,city,province) values
     ('75300000-0000-4000-8000-000000000001','75100000-0000-4000-8000-000000000001','Av. Siempre Viva','742','Buenos Aires','Buenos Aires');
-  insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id) values
-    ('75400000-0000-4000-8000-000000000001','75100000-0000-4000-8000-000000000001',v_category,v_issue,'pending_professional_acceptance','75300000-0000-4000-8000-000000000001');
+  insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id,preferred_date,preferred_time_window) values
+    ('75400000-0000-4000-8000-000000000001','75100000-0000-4000-8000-000000000001',v_category,v_issue,'pending_professional_acceptance','75300000-0000-4000-8000-000000000001',v_visit_date,'10:00 – 12:00');
   insert into public.jobs(id,request_id,customer_id,professional_id,status) values
     ('75500000-0000-4000-8000-000000000001','75400000-0000-4000-8000-000000000001','75100000-0000-4000-8000-000000000001','75200000-0000-4000-8000-000000000001','pending_professional_acceptance');
   insert into public.job_schedule_reservations(id,job_id,professional_id,version,starts_at,ends_at,local_visit_date,timezone,duration_minutes,travel_buffer_minutes,state,created_by)
     values('75600000-0000-4000-8000-000000000001','75500000-0000-4000-8000-000000000001','75200000-0000-4000-8000-000000000001',1,
-      '2030-09-18 13:00:00+00','2030-09-18 15:00:00+00','2030-09-18','America/Argentina/Buenos_Aires',120,30,'confirmed','75000000-0000-4000-8000-000000000002');
+      (v_visit_date + time '10:00') at time zone 'America/Argentina/Buenos_Aires',
+      (v_visit_date + time '12:00') at time zone 'America/Argentina/Buenos_Aires',
+      v_visit_date,'America/Argentina/Buenos_Aires',120,30,'confirmed','75000000-0000-4000-8000-000000000002');
 end $$;
 
 select is((select count(*)::integer from private.outbox_events where aggregate_id='75500000-0000-4000-8000-000000000001' and event_type='visit.confirmed'),0,'schedule alone does not confirm a visit');
@@ -50,8 +53,11 @@ select is((select count(*)::integer from private.outbox_events where aggregate_i
 update public.job_schedule_reservations set state='released',released_at=clock_timestamp(),released_reason='customer approved change' where job_id='75500000-0000-4000-8000-000000000001' and version=1;
 update public.jobs set schedule_version=2 where id='75500000-0000-4000-8000-000000000001';
 insert into public.job_schedule_reservations(id,job_id,professional_id,version,starts_at,ends_at,local_visit_date,timezone,duration_minutes,travel_buffer_minutes,state,created_by)
-values('75600000-0000-4000-8000-000000000002','75500000-0000-4000-8000-000000000001','75200000-0000-4000-8000-000000000001',2,
-  '2030-09-19 15:00:00+00','2030-09-19 17:00:00+00','2030-09-19','America/Argentina/Buenos_Aires',120,30,'confirmed','75000000-0000-4000-8000-000000000002');
+select '75600000-0000-4000-8000-000000000002','75500000-0000-4000-8000-000000000001','75200000-0000-4000-8000-000000000001',2,
+  (preferred_date + 1 + time '12:00') at time zone 'America/Argentina/Buenos_Aires',
+  (preferred_date + 1 + time '14:00') at time zone 'America/Argentina/Buenos_Aires',
+  preferred_date + 1,'America/Argentina/Buenos_Aires',120,30,'confirmed','75000000-0000-4000-8000-000000000002'
+from public.service_requests where id='75400000-0000-4000-8000-000000000001';
 select is((select count(*)::integer from private.outbox_events where aggregate_id='75500000-0000-4000-8000-000000000001' and event_type='visit.confirmed'),2,'a new confirmed schedule version creates one new confirmation');
 
 update public.jobs set status='completed' where id='75500000-0000-4000-8000-000000000001';

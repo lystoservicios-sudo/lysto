@@ -24,14 +24,19 @@ insert into private.admin_profile_permissions(admin_profile_id,permission) value
 ('76000000-0000-4000-8000-000000000003','operations');
 insert into public.customer_addresses(id,customer_id,street,number,city,province,property_type) values
 ('76100000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000001','Dirección de ensayo','123','CABA','Buenos Aires','house');
-insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id)
-select '76200000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000001',c.id,i.id,'pending_professional_acceptance','76100000-0000-4000-8000-000000000001'
+insert into public.service_requests(id,customer_id,category_id,issue_type_id,status,address_id,preferred_date,preferred_time_window)
+select '76200000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000001',c.id,i.id,'pending_professional_acceptance','76100000-0000-4000-8000-000000000001',
+  private.minimum_customer_visit_date(now() + interval '24 hours'),'10:00 – 12:00'
 from public.service_categories c join public.service_issue_types i on i.category_id=c.id
 where c.slug='aire_acondicionado' order by i.sort_order,i.id limit 1;
 insert into public.jobs(id,request_id,customer_id,professional_id,status) values
 ('76300000-0000-4000-8000-000000000001','76200000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000002','pending_professional_acceptance');
-insert into public.job_schedule_reservations(id,job_id,professional_id,version,starts_at,ends_at,local_visit_date,timezone,duration_minutes,travel_buffer_minutes,state,created_by) values
-('76400000-0000-4000-8000-000000000001','76300000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000002',1,'2031-09-18 13:00:00+00','2031-09-18 15:00:00+00','2031-09-18','America/Argentina/Buenos_Aires',120,30,'confirmed','76000000-0000-4000-8000-000000000002');
+insert into public.job_schedule_reservations(id,job_id,professional_id,version,starts_at,ends_at,local_visit_date,timezone,duration_minutes,travel_buffer_minutes,state,created_by)
+select '76400000-0000-4000-8000-000000000001','76300000-0000-4000-8000-000000000001','76000000-0000-4000-8000-000000000002',1,
+  (preferred_date + time '10:00') at time zone 'America/Argentina/Buenos_Aires',
+  (preferred_date + time '12:00') at time zone 'America/Argentina/Buenos_Aires',
+  preferred_date,'America/Argentina/Buenos_Aires',120,30,'confirmed','76000000-0000-4000-8000-000000000002'
+from public.service_requests where id='76200000-0000-4000-8000-000000000001';
 update public.jobs set status='confirmed' where id='76300000-0000-4000-8000-000000000001';
 
 select pg_temp.fixture_set_config('request.jwt.claims','{"sub":"76000000-0000-4000-8000-000000000001","role":"authenticated","app_metadata":{"app_role":"customer"}}',true);

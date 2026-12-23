@@ -103,8 +103,8 @@ values (
   0.18
 );
 
-insert into public.service_requests (id, customer_id, category_id, issue_type_id, status)
-values ('37000000-0000-0000-0000-000000000001', '35000000-0000-0000-0000-000000000001', '36000000-0000-0000-0000-000000000001', '36000000-0000-0000-0000-000000000002', 'pending_assignment');
+insert into public.service_requests (id, customer_id, category_id, issue_type_id, preferred_date, preferred_time_window, status)
+values ('37000000-0000-0000-0000-000000000001', '35000000-0000-0000-0000-000000000001', '36000000-0000-0000-0000-000000000001', '36000000-0000-0000-0000-000000000002', private.minimum_customer_visit_date(now() + interval '24 hours'), '10:00 – 12:00', 'pending_assignment');
 
 insert into public.jobs (id, request_id, customer_id, status)
 values ('38000000-0000-0000-0000-000000000001', '37000000-0000-0000-0000-000000000001', '35000000-0000-0000-0000-000000000001', 'pending_assignment');
