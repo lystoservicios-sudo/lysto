@@ -4,13 +4,12 @@ import test from 'node:test'
 
 const manifest = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'))
 
-// https://github.com/vercel/next.js/releases/tag/v15.5.27 fixes
-// GHSA-4jqv-mc3x-m676 and GHSA-mcj8-r9mp-w47p without a major-version migration.
+// Keep the reviewed 15.5 line while applying patch releases.
 test('Next 15.5 stays on the reviewed security patch baseline', () => {
   const version = manifest.dependencies.next
   const match = /^15\.5\.(\d+)$/.exec(version)
   assert.ok(match, 'Keep the reviewed Next 15.5 line pinned to an exact stable patch')
-  assert.ok(Number(match[1]) >= 27, 'Next below 15.5.27 is affected by the cache-poisoning advisories')
+  assert.ok(Number(match[1]) >= 29, 'Keep the production security fixes included in 15.5.29')
   assert.equal(manifest.devDependencies['eslint-config-next'], version)
 })
 
