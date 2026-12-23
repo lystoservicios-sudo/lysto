@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 import { createClient } from '@/lib/supabase/client'
+import { requiredRoleForPath } from '@/lib/auth/session-routing'
 
 type Factor = { id: string; name: string }
 type Enrollment = { id: string; secret: string; qr: string }
@@ -34,11 +35,11 @@ export function SecurityForm({
       if (event === 'SIGNED_OUT') {
         setEnrollment(null)
         setCode('')
-        router.replace('/login')
+        router.replace(requiredRoleForPath(destination) === 'customer' ? '/login' : '/equipo/login')
       }
     })
     return () => subscription.unsubscribe()
-  }, [client, router])
+  }, [client, router, destination])
 
   async function enroll() {
     setBusy(true)

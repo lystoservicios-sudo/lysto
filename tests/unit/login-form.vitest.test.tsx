@@ -76,6 +76,11 @@ describe('mobile login form', () => {
     expect(submit.type).toBe('submit')
     expect(register.getAttribute('href')).toBe('/registro?next=%2Fapp')
   })
+  it('keeps staff recovery separate from customer registration', () => {
+    renderForm({ staff: true })
+    expect(screen.getByRole('link', { name: 'Olvidé mi contraseña' }).getAttribute('href')).toBe('/recuperar?equipo=1')
+    expect(screen.queryByRole('link', { name: 'Crear una cuenta' })).toBeNull()
+  })
 
   it('preserves the email and announces an authentication error', () => {
     renderForm({

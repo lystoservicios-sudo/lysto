@@ -85,6 +85,8 @@ export async function middleware(request: NextRequest) {
             request.cookies.set(cookie.name, cookie.value)
             pending.set(cookie.name, cookie)
           }
+          // The render receives our cloned headers, not request.headers.
+          requestHeaders.set('cookie', request.cookies.toString())
           response = withCorrelation(onboardingHeaders(privateResponse(nextResponse())))
           for (const { name, value, options } of pending.values())
             response.cookies.set(name, value, options)

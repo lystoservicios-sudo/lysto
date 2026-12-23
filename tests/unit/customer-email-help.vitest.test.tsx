@@ -15,6 +15,15 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('customer email assistance', () => {
+  it('keeps the team return link before and after requesting a recovery email', async () => {
+    render(<EmailHelpForm mode="recovery" staff />)
+    const loginLink = () => screen.getByRole('link', { name: 'Volver a iniciar sesión' }).getAttribute('href')
+    expect(loginLink()).toBe('/equipo/login')
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'team@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar enlace' }))
+    await screen.findByRole('heading', { name: 'Revisá tu correo' })
+    expect(loginLink()).toBe('/equipo/login')
+  })
   it('shows a generic review-email state and lets the customer use another email', async () => {
     render(<EmailHelpForm mode="recovery" />)
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ana@example.test' } })

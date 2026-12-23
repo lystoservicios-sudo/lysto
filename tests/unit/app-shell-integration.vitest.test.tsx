@@ -17,6 +17,11 @@ vi.mock('next/navigation', () => ({
 afterEach(() => cleanup())
 
 describe('app shell integration', () => {
+  it.each([['Admin', '/admin/dashboard'], ['Profesional', '/pro/dashboard']] as const)('keeps the %s brand link in the workspace', async (role, href) => {
+    render(await AppShell({ role, children: <p>Panel</p> }))
+    expect(screen.getByRole('link', { name: 'Lysto, inicio' }).getAttribute('href')).toBe(href)
+    expect(screen.queryByText('Estructura temporal por rol')).toBeNull()
+  })
   it('shows verified identity and submits logout as a mutation', async () => {
     render(await AppShell({ role:'Admin', identity:{name:'Operadora Real',email:'operator@lysto.test'},children:<p>Cuenta</p> }))
     expect(screen.getByText('Operadora Real').getAttribute('title')).toBe('operator@lysto.test')

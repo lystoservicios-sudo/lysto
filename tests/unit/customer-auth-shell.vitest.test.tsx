@@ -9,7 +9,8 @@ describe('customer access visual shell', () => {
   it('uses the approved room masthead without marketing or signed-in navigation', () => {
     const { container } = render(<AuthFrame title="Ingresá a tu cuenta" description="Seguí tus servicios desde acá."><button>Ingresar</button></AuthFrame>)
     expect(container.querySelector('.auth-customer')).not.toBeNull()
-    expect(container.querySelector('.auth-masthead img')?.getAttribute('src')).toContain('room-architecture.webp')
+    expect(container.querySelector('.auth-masthead .auth-room')?.getAttribute('src')).toContain('room-architecture.webp')
+    expect(container.querySelector('.auth-brand img')?.getAttribute('src')).toContain('lysto-logo.svg')
     expect(screen.getByRole('link', { name: 'Lysto, volver al inicio' }).getAttribute('href')).toBe('/')
     expect(screen.getByText('Tu hogar, conectado.')).toBeDefined()
     expect(screen.getByRole('main').getAttribute('tabindex')).toBe('-1')

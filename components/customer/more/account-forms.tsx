@@ -1,5 +1,6 @@
 'use client'
 
+import { LogoutForm } from '@/components/auth/session-history'
 import Link from 'next/link'
 import { useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
@@ -144,7 +145,7 @@ export function CustomerSessionList({ sessions, customerId }: { sessions: Accoun
       {!session.current ? <button type="button" className={styles.secondary} disabled={action.busy} aria-label={`Cerrar sesión en ${session.device}`} onClick={() => void revoke(session.id)}>Cerrar</button> : null}
     </div>)}
     <Feedback action={action} />
-    <div className={styles.actions}><button type="button" className={styles.secondary} disabled={action.busy || sessions.every(session => session.current || closed.includes(session.id))} onClick={() => void revoke()}>Cerrar las otras sesiones</button><form action="/auth/logout" method="post"><button className={styles.textAction}>Cerrar esta sesión</button></form></div>
+    <div className={styles.actions}><button type="button" className={styles.secondary} disabled={action.busy || sessions.every(session => session.current || closed.includes(session.id))} onClick={() => void revoke()}>Cerrar las otras sesiones</button><LogoutForm buttonClassName={styles.textAction}>Cerrar esta sesión</LogoutForm></div>
   </div>
 }
 

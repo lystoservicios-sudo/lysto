@@ -78,6 +78,20 @@ describe('customer authentication server actions', () => {
     await expect(staffLogin(initial, form(signup))).rejects.toThrow('REDIRECT:/seguridad?next=%2Fadmin')
     expect(redirect).toHaveBeenCalledWith('/seguridad?next=%2Fadmin%2Fdashboard', 'replace')
   })
+  it('refuses customer credentials on the staff form without preparing a customer profile', async () => {
+    mocks.signInWithPassword.mockResolvedValue({ data: { user: { id: 'user', app_metadata: { app_role: 'customer' } } }, error: null })
+    expect((await staffLogin(initial, form(signup))).status).toBe('error')
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(mocks.bootstrap).not.toHaveBeenCalled()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it.each([loginAction, staffLogin])('keeps other devices signed in after a rejected profile', async action => {
+    const role = action === loginAction ? 'customer' : 'admin'
+    mocks.signInWithPassword.mockResolvedValue({ data: { user: { id: 'user', app_metadata: { app_role: role } } }, error: null })
+    mocks.rpc.mockResolvedValue({ data: null, error: null })
+    expect((await action(initial, form(signup))).status).toBe('error')
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
   it('does not reveal recovery account existence even on provider errors', async () => {
     mocks.resetPasswordForEmail.mockRejectedValue(new Error('unknown account'))
     expect(await recoverPasswordAction(initial, form({ email: 'ana@example.com' }))).toMatchObject({ status: 'success', message: expect.stringContaining('Si existe una cuenta') })

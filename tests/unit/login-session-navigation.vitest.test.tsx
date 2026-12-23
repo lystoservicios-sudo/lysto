@@ -7,6 +7,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createServerSupabaseClient: async () => ({ auth: { getUser: mocks.getUser, signOut: mocks.signOut }, rpc: mocks.rpc })
 }))
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/equipo/login',
   redirect: (path: string) => { throw new Error(`REDIRECT:${path}`) }
 }))
 vi.mock('../../app/(auth)/login/login-form', () => ({ LoginForm: () => <form aria-label="Ingresar" /> }))
@@ -22,6 +23,14 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ data: { role: 'customer', session_active: true }, error: null })
 })
 afterEach(cleanup)
+
+it('does not render the public site navigation on staff access', async () => {
+  mocks.getUser.mockResolvedValue({ data: { user: null }, error: null })
+  render(await StaffLoginPage({ searchParams: Promise.resolve({}) }))
+  expect(screen.getByRole('form', { name: 'Ingresar' })).toBeTruthy()
+  expect(screen.queryByRole('navigation')).toBeNull()
+  expect(screen.queryByRole('contentinfo')).toBeNull()
+})
 
 it('returns an already signed-in customer to the dashboard instead of showing login again', async () => {
   await expect(LoginPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('REDIRECT:/app')

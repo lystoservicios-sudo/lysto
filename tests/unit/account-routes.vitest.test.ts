@@ -281,4 +281,23 @@ describe('account route boundaries', () => {
     expect(fixtures.signOut).toHaveBeenCalledWith({ scope: 'local' })
     expect(response.headers.get('location')).toBe(origin + '/login?logout=success')
   })
+  it.each(['professional', 'admin'])('returns a %s to staff login despite a posted customer role', async role => {
+    fixtures.getUser.mockResolvedValue({ data: { user: { app_metadata: { app_role: role } } }, error: null })
+    const response = await logoutPost(post('/auth/logout', { role: 'customer' }))
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe(origin + '/equipo/login?logout=success')
+    expect(fixtures.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+  it('provides the same fixed destination for enhanced forms and ignores untrusted redirects', async () => {
+    const response = await logoutPost(postWithHeaders('/auth/logout', { next: 'https://evil.test' }, { origin, accept: 'application/json' }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ redirectTo: '/login?logout=success' })
+    expect(response.headers.get('cache-control')).toContain('no-store')
+  })
+  it('never reports success when revocation fails', async () => {
+    fixtures.signOut.mockResolvedValue({ error: { message: 'private failure' } })
+    const response = await logoutPost(post('/auth/logout', {}))
+    expect(response.status).toBe(503)
+    expect(response.headers.get('location')).toBeNull()
+  })
 })

@@ -53,6 +53,7 @@ it.each(['/app', '/pro/onboarding', '/pro/onboarding/' + 'a'.repeat(43)])(
     const response = await middleware(request)
     expect(mocks.getClaims).not.toHaveBeenCalled()
     expect(request.cookies.get('sb-auth')?.value).toBe('refreshed')
+    expect(response.headers.get('x-middleware-request-cookie')).toContain('sb-auth=refreshed')
     expect(response.headers.get('set-cookie')).toContain('sb-auth=refreshed')
     expect(response.headers.get('cache-control')).toContain('no-store')
     if (path.startsWith('/pro/onboarding')) {

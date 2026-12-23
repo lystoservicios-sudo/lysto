@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { SessionHistory } from '@/components/auth/session-history'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="es-AR" data-scroll-behavior="smooth">
-      <body>{children}</body>
+      <body><SessionHistory />{children}</body>
     </html>
   )
 }

@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { authenticateLogin, type LoginGateway, type LoginProfile } from '@/lib/auth/login'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { assertAccountMutationOrigin, bootstrapVerifiedCustomer } from '@/lib/auth/account-server'
+import { assertAccountMutationOrigin } from '@/lib/auth/account-server'
 import { professionalInvitationToken, readTrustedRole } from '@/lib/auth/session-routing'
 import { enforceRateLimit, serverActionSubject } from '@/lib/security/rate-limit'
 
@@ -56,7 +56,7 @@ export async function loginAction(
         }
 
         trustedRole = readTrustedRole(data.user.app_metadata)
-        if (!trustedRole) {
+        if (trustedRole !== 'professional' && trustedRole !== 'admin') {
           await supabase.auth.signOut({ scope: 'local' })
           return { ok: false, reason: 'unexpected' }
         }
@@ -84,8 +84,7 @@ export async function loginAction(
             }
           }
         }
-        const prepared = await bootstrapVerifiedCustomer(supabase, data.user)
-        return { ok: true, userId: data.user.id, accountIncomplete: prepared === 'incomplete' }
+        return { ok: true, userId: data.user.id }
       },
 
       async findProfile(): Promise<LoginProfile | null> {
@@ -111,7 +110,7 @@ export async function loginAction(
       },
 
       async signOut() {
-        await supabase.auth.signOut()
+        await supabase.auth.signOut({ scope: 'local' })
       }
     }
 

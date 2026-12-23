@@ -10,7 +10,7 @@ export function SupportBanner() {
       title="Lysto te acompaña antes, durante y después de la visita"
       description="Encontrá respuestas sobre trabajos, garantías y seguridad sin salir del circuito de soporte."
       icon={<Headphones aria-hidden="true" className="h-5 w-5" />}
-      action={<ButtonLink href="/ayuda" variant="secondary">Ir al centro de ayuda</ButtonLink>}
+      action={<ButtonLink href="/app/ayuda" variant="secondary">Ir al centro de ayuda</ButtonLink>}
     />
   )
 }

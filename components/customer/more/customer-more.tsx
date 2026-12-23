@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { LogoutForm } from '@/components/auth/session-history'
 import { Bell, CircleHelp, LogOut, ShieldCheck, SlidersHorizontal, UserRound, Wallet } from 'lucide-react'
 import { MoreLink, MorePage, MoreSection } from './more-ui'
 import styles from './more.module.css'
@@ -25,7 +26,7 @@ export function CustomerMore({ profile, pendingPayments, awaitingReplies }: {
     <footer className={styles.footer}>
       <Link href="/app/mas/terminos">Términos del servicio</Link>
       <Link href="/app/mas/privacidad">Privacidad</Link>
-      <form action="/auth/logout" method="post"><button className={styles.textAction} type="submit"><LogOut size={16} aria-hidden="true" />Cerrar sesión</button></form>
+      <LogoutForm buttonClassName={styles.textAction}><LogOut size={16} aria-hidden="true" />Cerrar sesión</LogoutForm>
     </footer>
   </MorePage>
 }

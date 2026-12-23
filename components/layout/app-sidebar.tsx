@@ -53,10 +53,10 @@ const navigationIcons: Record<AppNavigationIcon, LucideIcon> = {
   reports: BarChart3
 }
 
-function Brand({ compact = false }: { compact?: boolean }) {
+function Brand({ role, compact = false }: { role: AppRole; compact?: boolean }) {
   return (
     <Link
-      href="/"
+      href={appNavigation[role][0].href}
       aria-label="Lysto, inicio"
       className={cn(
         'flex min-h-11 min-w-0 justify-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
@@ -129,18 +129,6 @@ function NavigationItems({ role, compact = false, onNavigate, adminPermissions }
   )
 }
 
-function SidebarFooter({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="border-t border-slate-200/80 p-2">
-      <div className={cn('rounded-xl bg-slate-100/80 text-slate-600', compact ? 'grid h-10 place-items-center' : 'px-3 py-2.5')}>
-        <ShieldCheck aria-hidden="true" className={cn('h-4 w-4 shrink-0', !compact && 'float-left mr-2 mt-0.5')} />
-        <span className={cn('text-xs font-semibold leading-5', compact && 'sr-only')}>Base de navegación</span>
-        <span className={cn('block text-[0.6875rem] leading-4 text-slate-500', compact && 'sr-only')}>Estructura temporal por rol</span>
-      </div>
-    </div>
-  )
-}
-
 function DesktopSidebar({ role, adminPermissions }: { role: AppRole; adminPermissions: readonly string[] }) {
   const { desktopOpen } = useAppShell()
 
@@ -155,10 +143,9 @@ function DesktopSidebar({ role, adminPermissions }: { role: AppRole; adminPermis
       )}
     >
       <div className={cn('flex h-16 shrink-0 items-center border-b border-slate-200/80', desktopOpen ? 'px-4' : 'justify-center px-2')}>
-        <Brand compact={!desktopOpen} />
+        <Brand role={role} compact={!desktopOpen} />
       </div>
       <NavigationItems role={role} compact={!desktopOpen} adminPermissions={adminPermissions} />
-      <SidebarFooter compact={!desktopOpen} />
     </aside>
   )
 }
@@ -236,7 +223,7 @@ function MobileSidebar({ role, adminPermissions }: { role: AppRole; adminPermiss
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
           <div className="order-1 min-w-0">
-            <Brand />
+            <Brand role={role} />
           </div>
         </div>
         <div className="px-4 pt-4">
@@ -244,7 +231,6 @@ function MobileSidebar({ role, adminPermissions }: { role: AppRole; adminPermiss
           <p className="mt-0.5 text-xs leading-5 text-slate-500">Accesos temporales para validar la estructura.</p>
         </div>
         <NavigationItems role={role} onNavigate={() => setMobileOpen(false)} adminPermissions={adminPermissions} />
-        <SidebarFooter />
       </aside>
     </div>,
     document.body

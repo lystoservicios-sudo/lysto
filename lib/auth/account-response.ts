@@ -21,6 +21,7 @@ export function accountRedirect(
     | '/login?reset=success'
     | '/equipo/login?reset=success'
     | '/login?logout=success'
+    | '/equipo/login?logout=success'
 ) {
   return accountResponse(
     NextResponse.redirect(new URL(path, authOrigin(process.env.NEXT_PUBLIC_APP_URL)), 303)
