@@ -21,7 +21,7 @@ function useSubmission(customerId: string) {
       const id = kind === 'claim' ? body.claim?.caseId : body.case?.id
       if (!id) throw new Error('No pudimos confirmar la consulta. Reintentá para recuperar su estado.')
       setResult({ id, covered: body.claim?.coverageEligible })
-    } catch (failure) { setError(failure instanceof Error && failure.message !== 'network' && failure.name !== 'TimeoutError' ? failure.message : 'No pudimos confirmar el envío. Reintentá: no se duplicará tu consulta.') }
+    } catch (failure) { setError(failure instanceof Error && failure.message !== 'network' && failure.name === 'Error' ? failure.message : 'No pudimos confirmar el envío. Reintentá con los mismos datos para recuperar tu consulta.') }
     finally { lock.current = false; setBusy(false) }
   }
   return { busy, error, result, send }
@@ -42,11 +42,12 @@ export function SupportCaseForm({ jobs, customerId, initialJobId = '', initialCa
     <label className={s.field}>Motivo<select value={category} onChange={e => setCategory(e.target.value as SupportCategory)} disabled={submission.busy}>{supportCategories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
     <label className={s.field}>Servicio relacionado<select value={jobId} disabled={submission.busy || files.length > 0} onChange={e => { setJobId(e.target.value); setFiles([]); setSaved([]) }}><option value="">No corresponde a un servicio</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.label}</option>)}</select><small>{files.length ? 'Para cambiar de servicio, quitá primero las fotos seleccionadas.' : 'Elegí un servicio si la consulta se relaciona con una visita o un pago.'}</small></label>
     {category === 'safety' ? <p className={s.notice}>Ante un peligro inmediato, dejá de usar el equipo y contactá al servicio de emergencias local. Este formulario no es un canal de emergencias.</p> : null}
+    {job && <p className={s.muted}>El técnico vinculado al servicio también podrá ver esta consulta.</p>}
     <label className={s.field}>Contanos qué pasó<textarea aria-label="Contanos qué pasó" required minLength={10} maxLength={3000} value={description} disabled={submission.busy} onChange={e => setDescription(e.target.value)} /><small>No incluyas contraseñas ni datos completos de tarjetas.</small></label>
     <Evidence customerId={customerId} requestId={job?.requestId} files={files} setFiles={setFiles} saved={saved} setSaved={setSaved} setBusy={setUploadBusy} />
     {unsaved ? <p className={s.muted}>Guardá las fotos antes de enviar la consulta.</p> : null}
     {submission.error ? <p role="alert" className={s.error}>{submission.error}</p> : null}
-    <div className={s.actions}><button className={s.primary} disabled={submission.busy || uploadBusy || unsaved} type="submit">{submission.busy ? 'Enviando…' : 'Enviar consulta'}</button><Link className={s.secondary} href="/app/ayuda">Cancelar</Link></div>
+    <div className={s.actions}><button className={s.primary} disabled={submission.busy || uploadBusy || unsaved} type="submit">{submission.busy ? 'Enviando…' : 'Enviar consulta'}</button><Link className={s.secondary} href={initialJobId ? `/app/trabajos/${initialJobId}` : '/app/ayuda'}>Cancelar</Link></div>
   </form>
 }
 export function WarrantyClaimForm({ job, customerId }: { job: WarrantyService; customerId: string }) {

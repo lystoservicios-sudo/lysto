@@ -34,15 +34,22 @@ describe('Más support privacy boundaries', () => {
 })
 
 describe('Más connected support forms', () => {
+  it('keeps the related service selected and lets the customer cancel back to it', async () => {
+    const { SupportCaseForm } = await import('../../components/customer/more-support/case-form')
+    render(<SupportCaseForm jobs={[{ id, requestId: id, label: 'Visita pendiente' }]} customerId={id} initialJobId={id} />)
+    expect((screen.getByRole('combobox', { name: /Servicio relacionado/ }) as HTMLSelectElement).value).toBe(id)
+    expect(screen.getByRole('link', { name: 'Cancelar' }).getAttribute('href')).toBe('/app/trabajos/' + id)
+  })
+
   it('retries the same support submission with the original idempotency key and links its case', async () => {
     const mod = await import(formModule).catch(() => null)
     expect(mod?.SupportCaseForm).toBeTypeOf('function')
     if (!mod) return
-    const fetcher = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(new Response(JSON.stringify({ case: { id } }), { status: 200 }))
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(new Response(JSON.stringify({ case: { id } }), { status: 200 }))
     render(<mod.SupportCaseForm jobs={[]} customerId={id} />)
     fireEvent.change(screen.getByLabelText('Contanos qué pasó'), { target: { value: 'Necesito ayuda para actualizar mi cuenta.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enviar consulta' }))
-    await screen.findByRole('alert')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Reintentá con los mismos datos/)
     fireEvent.click(screen.getByRole('button', { name: 'Enviar consulta' }))
     await screen.findByRole('link', { name: 'Seguir mi consulta' })
     const first = JSON.parse(String(fetcher.mock.calls[0][1]?.body))

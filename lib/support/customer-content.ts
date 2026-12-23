@@ -9,6 +9,10 @@ export const supportCategories = [
 export type SupportCategory = typeof supportCategories[number]['value']
 export const supportStatusLabels: Record<string, string> = { open: 'Recibida', in_review: 'En revisión', waiting_customer: 'Necesitamos tu respuesta', waiting_professional: 'Consultando al profesional', resolved: 'Resuelta', rejected: 'Cerrada' }
 export const closedSupportCase = (status: string) => status === 'resolved' || status === 'rejected'
+export const supportPriorityLabels: Record<string, string> = { low: 'baja', medium: 'media', high: 'alta', critical: 'crítica' }
+export const teamSupportStatusLabels: Record<string, string> = {
+  ...supportStatusLabels, waiting_customer: 'Esperando al cliente', waiting_professional: 'Esperando al técnico'
+}
 export const canCustomerReply = (status: string) => ['open', 'in_review', 'waiting_customer', 'waiting_professional'].includes(status)
 export function supportDate(value: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Sin fecha registrada'

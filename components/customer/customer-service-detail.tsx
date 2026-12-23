@@ -283,7 +283,9 @@ export function CustomerServiceDetail({ data, onReload, reloadError = '', reload
       {data.savedQuote ? <button className={styles.actionRow} onClick={event => openFlow('quote', event)}>Ver presupuesto aceptado<ChevronRight size={19} aria-hidden="true" /></button> : null}
       {primaryFlow !== 'payments' ? <button id="pagos" className={styles.actionRow} onClick={event => openFlow('payments', event)}><span>{beforeVisit && !paid ? 'Consultar pagos' : 'Ver pagos del servicio'}</span><ReceiptText size={19} aria-hidden="true" /></button> : null}
       {status === 'completed' ? <Link className={styles.actionRow} href={`/app/trabajos/${data.job.id}/review`}>Calificar servicio<ChevronRight size={19} aria-hidden="true" /></Link> : null}
-      {status === 'completed' || status === 'warranty_claim' ? <Link className={styles.actionRow} href="/app/garantias">Garantías y reclamos<CircleHelp size={19} aria-hidden="true" /></Link> : null}
+      {status === 'completed' && <Link className={styles.actionRow} href={`/app/garantias/${data.job.id}`}>Garantías y reclamos<ChevronRight size={19} aria-hidden="true" /></Link>}
+      {status === 'warranty_claim' && <Link className={styles.actionRow} href="/app/ayuda/consultas">Mis consultas y reclamos<ChevronRight size={19} aria-hidden="true" /></Link>}
+      <Link className={styles.actionRow} href={`/app/ayuda/nueva?jobId=${data.job.id}`}>Ayuda con este servicio<CircleHelp size={19} aria-hidden="true" /></Link>
     </section>
     {canConfirm ? <p className={styles.muted}>Después de confirmar, podés dejar una valoración.</p> : showVisit ? <p className={styles.footnote}><CalendarDays size={17} aria-hidden="true" />Dejá libre el acceso al equipo.</p> : status === 'pending_assignment' || status === 'pending_professional_acceptance' ? <section className={styles.section}><h2>Qué sigue</h2><ol className={styles.nextSteps}><li>Lysto asigna un profesional.</li><li>Cuando acepta, se habilita el pago.</li><li>La visita se confirma con su fecha y horario.</li></ol></section> : null}
   </div>

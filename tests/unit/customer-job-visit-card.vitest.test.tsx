@@ -33,7 +33,7 @@ describe('customer confirmed visit card', () => {
       encodeURIComponent(visit.addressLabel)
     )
     expect(screen.getByRole('link', { name: 'Contactar a soporte de Lysto' }).getAttribute('href')).toBe(
-      '/app/garantias?jobId=75500000-0000-4000-8000-000000000001'
+      '/app/ayuda/nueva?jobId=75500000-0000-4000-8000-000000000001'
     )
     expect(container.innerHTML).not.toMatch(/tel:|mailto:|@lysto/i)
   })

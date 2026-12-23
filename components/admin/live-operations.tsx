@@ -1,6 +1,8 @@
 import Link from 'next/link'
 
 import type { OperatorQueueItem } from '@/lib/operations/queue-service'
+import { teamSupportStatusLabels, supportPriorityLabels } from '@/lib/support/customer-content'
+import { adminLabel } from './admin-model'
 import { Header, Metrics, Panel } from './admin-ui'
 
 const localDateTime = new Intl.DateTimeFormat('es-AR', {
@@ -46,11 +48,12 @@ export function OperationsDashboard({
             <article key={`${item.entityType}-${item.id}`} className="adm-list-item">
               <div>
                 <strong>
-                  {item.entityType} · {item.status}
+                  {item.entityType === 'support_case' ? 'Consulta' : item.entityType === 'job' ? 'Trabajo' : 'Solicitud'} ·{' '}
+                  {item.entityType === 'support_case' ? teamSupportStatusLabels[item.status] ?? 'En seguimiento' : adminLabel(item.status)}
                 </strong>
                 <p>{item.nextAction}</p>
                 <small>
-                  {item.priority} ·{' '}
+                  Prioridad {supportPriorityLabels[item.priority] ?? adminLabel(item.priority)} ·{' '}
                   {item.dueAt
                     ? `vence ${localDateTime.format(new Date(item.dueAt))}`
                     : 'sin vencimiento'}{' '}
@@ -63,7 +66,7 @@ export function OperationsDashboard({
                     ? `/admin/solicitudes/${item.id}`
                     : item.entityType === 'job'
                       ? `/admin/trabajos/${item.id}`
-                      : '/admin/reclamos'
+                      : `/admin/reclamos?caseId=${item.id}`
                 }
               >
                 Abrir
@@ -104,7 +107,7 @@ export function LiveRecords({
           {rows.map((row) => (
             <article key={row.id} className="adm-list-item">
               <div>
-                <strong>{row.nickname ?? row.id}</strong>
+                <strong className="break-all">{row.nickname ?? row.id}</strong>
                 <p>{row.status ?? 'Registrado'}</p>
                 {row.createdAt ? (
                   <small>{localDateTime.format(new Date(row.createdAt))}</small>

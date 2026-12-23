@@ -143,7 +143,7 @@ describe('Pedir approved contextual screens', () => {
     expect(screen.getByRole('heading', { name: '¿Cuándo podrías recibirnos?' })).toBeTruthy()
     expect(screen.getByText('Es una preferencia, no un turno confirmado.')).toBeTruthy()
     expect(screen.queryByText('Recomendado')).toBeNull()
-    fireEvent.click(screen.getAllByRole('radio', { name: /oct|nov|dic|ene|feb|mar|abr|may|jun|jul|ago|sep/ })[0])
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Día preferido' })).getAllByRole('radio')[1])
     fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
     fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
     expect(await screen.findByText('Necesitamos confirmar el traslado antes de ofrecerte este servicio.')).toBeTruthy()
@@ -183,6 +183,71 @@ describe('Pedir approved contextual screens', () => {
     expect(await screen.findByRole('heading', { name: 'Pago confirmado' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Continuar el mismo pago' })).toBeNull()
     expect(window.sessionStorage.getItem(`lysto:pedir:payment:${actor}`)).toBeNull()
+  })
+
+  it('still reads a confirmed payment if provider refresh fails and never prompts on exit after saving', async () => {
+    const checkoutId = '00000000-0000-4000-8000-000000000031'
+    storePendingPayment(actor, { previewId, commandId: '00000000-0000-4000-8000-000000000030', jobId, checkoutId })
+    const fetcher = vi.fn(async (url: RequestInfo | URL) => String(url).includes('?jobId=')
+      ? Response.json({ checkouts: [{ id: checkoutId, job_id: jobId, extra_id: null, status: 'approved' }] })
+      : Response.json({}, { status: 503 }))
+    vi.stubGlobal('fetch', fetcher)
+    mount()
+    await screen.findByRole('heading', { name: 'Pago confirmado' })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it('blocks payment until a failed status check is retried and preserves the saved reference', async () => {
+    const checkoutId = '00000000-0000-4000-8000-000000000031'
+    storePendingPayment(actor, { previewId, commandId: '00000000-0000-4000-8000-000000000030', jobId, checkoutId })
+    let failed = true
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => failed ? Response.json({}, { status: 503 })
+      : String(url).includes('?jobId=') ? Response.json({ checkouts: [{ id: checkoutId, job_id: jobId, extra_id: null, status: 'ready' }] })
+      : Response.json({ updated: true })))
+    mount()
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: 'Continuar el mismo pago' })).toBeNull()
+    expect(window.sessionStorage.getItem(`lysto:pedir:payment:${actor}`)).toContain(checkoutId)
+    failed = false
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar estado del pago' }))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Continuar el mismo pago' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+  })
+
+  it('does not offer to pay an expired preview and requests a fresh price before creating a job', async () => {
+    const fetcher = vi.fn(async () => Response.json({ status: 'ready', previewId, quote, expiresAt: '2020-01-01T00:00:00Z' }))
+    vi.stubGlobal('fetch', fetcher)
+    mount(); reachSchedule()
+    fireEvent.click(screen.getByRole('radio', { name: 'Otra fecha' }))
+    fireEvent.change(screen.getByLabelText('Fecha de visita'), { target: { value: '2028-01-12' } })
+    fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
+    await screen.findByText(/El presupuesto venció/)
+    expect((screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a comprobar el presupuesto' }))
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+  })
+
+  it('rechecks an open quote on focus and lets the customer obtain a new price without losing the visit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'))
+    const fetcher = vi.fn(async () => Response.json({ status: 'ready', previewId, quote, expiresAt: new Date(Date.now() + 30_000).toISOString() }))
+    vi.stubGlobal('fetch', fetcher)
+    mount(); reachSchedule()
+    fireEvent.click(screen.getByRole('radio', { name: 'Otra fecha' }))
+    fireEvent.change(screen.getByLabelText('Fecha de visita'), { target: { value: '2028-01-12' } })
+    fireEvent.click(screen.getByRole('radio', { name: '10:00 – 12:00' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido y presupuesto' }))
+    const pay = screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement
+    await waitFor(() => expect(pay.disabled).toBe(false))
+    vi.setSystemTime(new Date('2027-01-01T12:01:00Z'))
+    fireEvent.focus(window)
+    expect(pay.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a comprobar el presupuesto' }))
+    await waitFor(() => expect(pay.disabled).toBe(false))
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 
   it('coalesces delayed automatic and manual payment checks so late ready responses cannot replace approval', async () => {

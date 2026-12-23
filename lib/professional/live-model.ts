@@ -21,8 +21,15 @@ export type ProfessionalLiveJob = RequestVisitContext & {
   finalAmount: number | null
 }
 
-export async function listProfessionalJobsLive(session: Session, input: ReadOptions = {}) {
-  const page = await createProfessionalQueries(session.client).list('jobs', input)
+export async function listProfessionalJobsLive(session: Session, input: ReadOptions = {}, prefill?: string) {
+  const reader = createProfessionalQueries(session.client)
+  const page = await reader.list('jobs', input)
+  // A support link may point to an older job. Resolve it through the same
+  // professional-scoped reader before offering it as a selection.
+  if (prefill && z.string().uuid().safeParse(prefill).success && !page.items.some(job => job.id === prefill)) {
+    const selected = await reader.detail('jobs', prefill)
+    if (selected) page.items = [selected, ...page.items]
+  }
   const requestIds = [...new Set(page.items.map((item) => item.requestId))]
   const requests = requestIds.length
     ? await session.client

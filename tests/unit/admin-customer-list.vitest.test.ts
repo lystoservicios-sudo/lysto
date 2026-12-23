@@ -17,7 +17,10 @@ it('keeps the customer ID for detail links and pagination when profile IDs diffe
       select(_fields: string, options?: { head?: boolean }) {
         if (options?.head) return Promise.resolve({ count: customers.length })
         if (table === 'profiles') return { in: async () => ({
-          data: [{ id: profileId, first_name: 'Ana', last_name: 'Pérez' }]
+          data: [
+            { id: profileId, first_name: 'Ana', last_name: 'Pérez', email: 'ana@example.org' },
+            { id: customers[1].profile_id, first_name: ' ', last_name: null, email: 'cliente@example.org' }
+          ]
         }) }
         const query = { order: () => query, limit: async () => ({ data: customers }) }
         return query
@@ -28,4 +31,6 @@ it('keeps the customer ID for detail links and pagination when profile IDs diffe
   const page = await adminCustomers(session, { pageSize: 1 })
   expect(page.items).toEqual([{ id, createdAt, nickname: 'Ana Pérez' }])
   expect(parsePageInput({ cursor: page.nextCursor }, 'admin-customers:operator').cursor).toEqual({ id, createdAt })
+  const all = await adminCustomers(session)
+  expect(all.items[1].nickname).toBe('cliente@example.org')
 })

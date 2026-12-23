@@ -169,7 +169,7 @@ export function JobVisitCard({
         <p className="text-sm text-slate-600">
           El equipo de Lysto recibe el caso dentro de tu cuenta y conserva el seguimiento.
         </p>
-        <ButtonLink href={`/app/garantias?jobId=${jobId}`} variant="secondary">
+        <ButtonLink href={`/app/ayuda/nueva?jobId=${jobId}`} variant="secondary">
           Contactar a soporte de Lysto
         </ButtonLink>
       </div>

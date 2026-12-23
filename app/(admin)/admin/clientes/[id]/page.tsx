@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { ActionLink, Header, Panel } from '@/components/admin/admin-ui'
 import { requirePageSession } from '@/lib/auth/session'
-import { adminCustomerDetail } from '@/lib/operations/admin-console'
+import { adminCustomerDetail, adminCustomerLabel } from '@/lib/operations/admin-console'
 import { z } from 'zod'
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +14,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <Header
-        title={`${record.profile.first_name} ${record.profile.last_name}`}
+        title={adminCustomerLabel(record.profile)}
+        back={{ href: '/admin/clientes', label: 'Volver a Clientes' }}
         description="Contexto operativo del cliente."
         action={canCreate ? <ActionLink href={`/admin/solicitudes/nueva?customerId=${id}`} primary>Crear solicitud</ActionLink> : undefined}
       />

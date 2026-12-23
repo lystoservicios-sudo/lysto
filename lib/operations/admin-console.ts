@@ -52,6 +52,10 @@ export async function adminCatalog(session: Session) {
     zones: zones.data ?? []
   }
 }
+export function adminCustomerLabel(profile?: { first_name: string | null; last_name: string | null; email: string | null }) {
+  return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+    || profile?.email?.trim() || 'Cliente sin nombre'
+}
 export async function adminCustomers(session: Session, input: unknown = {}) {
   requireScope(session, 'operations')
   let page: ReturnType<typeof parsePageInput>
@@ -80,7 +84,7 @@ export async function adminCustomers(session: Session, input: unknown = {}) {
   const profiles = selected.length
     ? await session.client
         .from('profiles')
-        .select('id,first_name,last_name')
+        .select('id,first_name,last_name,email')
         .in(
           'id',
           selected.map((item) => item.profile_id)
@@ -94,7 +98,7 @@ export async function adminCustomers(session: Session, input: unknown = {}) {
     return {
       id: item.id,
       createdAt: item.created_at,
-      nickname: [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim() || undefined
+      nickname: adminCustomerLabel(profile)
     }
   })
   const last = items.at(-1)

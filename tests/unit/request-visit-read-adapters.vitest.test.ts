@@ -4,9 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Session } from '@/lib/auth/session'
 import type { Database } from '@/lib/supabase/database.types'
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), addresses: vi.fn() }))
+const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), addresses: vi.fn() }))
 vi.mock('@/lib/data-access/customer-queries', () => ({ createCustomerQueries: () => ({ list: mocks.list }) }))
-vi.mock('@/lib/data-access/professional-queries', () => ({ createProfessionalQueries: () => ({ list: mocks.list }) }))
+vi.mock('@/lib/data-access/professional-queries', () => ({ createProfessionalQueries: () => ({ list: mocks.list, detail: mocks.detail }) }))
 vi.mock('@/lib/customer-assets/service', () => ({ listCustomerAddresses: mocks.addresses, listCustomerEquipment: vi.fn(), readCustomerProfile: vi.fn() }))
 vi.mock('@/lib/equipment/maintenance-service', () => ({ listMaintenance: vi.fn() }))
 import { listCustomerJobsLive, listCustomerRequestsLive } from '@/lib/customer/live-model'
@@ -52,6 +52,14 @@ beforeEach(() => {
 })
 
 describe('contracted visit read adapters', () => {
+  it('includes a linked older job only if the professional reader can still see it', async () => {
+    const actor = { ...session, role: 'professional' as const, professionalId: owner }
+    mocks.list.mockResolvedValue({ items: [] })
+    mocks.detail.mockResolvedValueOnce(null).mockResolvedValueOnce(job)
+    expect((await listProfessionalJobsLive(actor, {}, jobId)).items).toEqual([])
+    expect((await listProfessionalJobsLive(actor, {}, jobId)).items[0].id).toBe(jobId)
+    expect(mocks.detail).toHaveBeenCalledWith('jobs', jobId)
+  })
   it('carries only the explicit visit metadata through the authorized request DTO', async () => {
     const dto = await createSessionReadRepository(client as unknown as SupabaseClient<Database>, 'customer').detail('requests', id)
     expect(dto).toMatchObject({ addressId: id, contractSource: 'automatic_customer_request', visitAddressSnapshot: snapshot })

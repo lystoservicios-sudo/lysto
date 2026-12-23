@@ -273,10 +273,10 @@ describe('customer adaptive service detail', () => {
     await screen.findByRole('heading', { level: 1, name: 'Pago del servicio' })
     await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url === '/api/mercadopago/checkouts' && init?.method === 'POST')).toBe(true))
   })
-  it.each(['cancelled_by_customer', 'disputed'])('shows an honest %s state without a fabricated contextual support destination', async (status) => {
+  it.each(['cancelled_by_customer', 'disputed'])('keeps support available for %s without offering completion or warranty', async (status) => {
     data = fixture(status); data.finalReport = finalReport
     await open()
-    expect(screen.queryByRole('link', { name: 'Ayuda con este servicio' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ayuda con este servicio' }).getAttribute('href')).toBe('/app/ayuda/nueva?jobId=' + jobId)
     expect(screen.queryByRole('link', { name: 'Garantías y reclamos' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Confirmar servicio' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Calificar servicio' })).toBeNull()
@@ -311,7 +311,7 @@ describe('customer adaptive service detail', () => {
     await open()
     expect(screen.getByRole('heading',{name:'Garantía en seguimiento'})).toBeTruthy()
     expect(screen.queryByRole('button',{name:'Revisar diagnóstico y alcance'})).toBeNull()
-    expect(screen.getByRole('link',{name:'Garantías y reclamos'}).getAttribute('href')).toBe('/app/garantias')
+    expect(screen.getByRole('link',{name:'Mis consultas y reclamos'}).getAttribute('href')).toBe('/app/ayuda/consultas')
   })
   it('does not reuse a committed decision or focused view when navigating to another job', async () => {
     data=fixture('completed_pending_customer_confirmation'); data.finalReport=finalReport
@@ -366,12 +366,12 @@ describe('customer adaptive service detail', () => {
     await waitFor(()=>expect((screen.getByRole('button',{name:'Enviar desacuerdo'}) as HTMLButtonElement).disabled).toBe(false))
     expect((screen.getByLabelText('Motivo del desacuerdo') as HTMLTextAreaElement).value).toBe('El equipo sigue perdiendo agua.')
   })
-  it('links completed service coverage to the existing general guarantees screen without claiming contextual support', async () => {
+  it('opens the warranty of the selected service and carries the job into a support request', async () => {
     data=fixture('completed'); data.finalReport=finalReport
     await open()
-    expect(screen.getByRole('link',{name:'Garantías y reclamos'}).getAttribute('href')).toBe('/app/garantias')
+    expect(screen.getByRole('link',{name:'Garantías y reclamos'}).getAttribute('href')).toBe('/app/garantias/' + jobId)
+    expect(screen.getByRole('link',{name:'Ayuda con este servicio'}).getAttribute('href')).toBe('/app/ayuda/nueva?jobId=' + jobId)
     expect(screen.getByText('Este resultado requiere seguimiento; no lo tratamos como resuelto.')).toBeTruthy()
-    expect(screen.queryByRole('link',{name:'Ayuda con este servicio'})).toBeNull()
   })
   it('keeps the payment preparation mounted and blocks Back/Escape until its pending request finishes', async () => {
     data=fixture('confirmed')

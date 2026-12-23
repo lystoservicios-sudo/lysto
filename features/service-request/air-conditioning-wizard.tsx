@@ -25,6 +25,11 @@ const stepLabels = ['Equipo y problema', 'Ubicación', 'Detalles', 'Orientación
 type WizardProps = { customerId?: string; initialData?: CustomerHomesSnapshot; initialIssue?: ServiceIssueSlug; initialEquipmentId?: string }
 type MediaDraft = { files: File[]; saved: SavedPhoto[]; retained: RetainedRequestPhoto[] }
 type Checkout = { id: string; job_id: string; extra_id: string | null; status: string }
+const expiredPreview: RequestPreview = {
+  status: 'needs_review', reason: 'quote_expired',
+  message: 'El presupuesto venció. Volvé a comprobarlo antes de pagar.'
+}
+const paymentCheckFailed = 'No pudimos verificar el pago. Actualizá el estado antes de continuar.'
 
 function scheduleAvailable(schedule: RequestSchedulePreference | null, now: Date) {
   return !!schedule && getCustomerVisitWindows(schedule.preferredDate, now).some(time => time === schedule.preferredTimeWindow)
@@ -49,6 +54,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   const [draft, setDraft] = useState(() => initialDraft(customerId, initialData, initialIssue, initialEquipmentId))
   const [ready, setReady] = useState(false)
   const [preview, setPreview] = useState<RequestPreview | null>(null)
+  const expiresAt = preview?.status === 'ready' && preview.expiresAt ? Date.parse(preview.expiresAt) : null
   const [previewBusy, setPreviewBusy] = useState(false)
   const [paymentBusy, setPaymentBusy] = useState(false)
   const [paymentCheckBusy, setPaymentCheckBusy] = useState(false)
@@ -147,7 +153,24 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
     }
   }, [draft.step])
   useEffect(() => {
-    if (!pending) return
+    if (draft.step !== 'review' || pending || expiresAt === null) return
+    let timer: number | undefined
+    function refresh() {
+      window.clearTimeout(timer)
+      if (pendingRef.current || expiresAt === null) return
+      const remaining = expiresAt - Date.now()
+      if (remaining > 0) timer = window.setTimeout(refresh, Math.min(remaining, 2_147_483_647))
+      else setPreview(current => current === preview ? expiredPreview : current)
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [draft.step, preview, pending, expiresAt])
+  useEffect(() => {
+    if (!pending || pending.jobId) return
     const prevent = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     window.addEventListener('beforeunload', prevent)
     return () => window.removeEventListener('beforeunload', prevent)
@@ -215,14 +238,28 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
     const task: Promise<void> = Promise.resolve().then(async () => {
       try {
         if (!current()) return
-        if (reconcile && active.checkoutId) await privateRequest('/api/mercadopago/checkouts', 'POST', { checkoutId: active.checkoutId, action: 'reconcile_return' }, { 'X-Lysto-Customer-Id': customerId })
+        let refreshFailed = false
+        if (reconcile && active.checkoutId) {
+          try {
+            await privateRequest('/api/mercadopago/checkouts', 'POST', { checkoutId: active.checkoutId, action: 'reconcile_return' }, { 'X-Lysto-Customer-Id': customerId })
+          } catch (failure) {
+            if (failure instanceof PrivateRequestError && failure.status < 500 && ![408, 429].includes(failure.status)) throw failure
+            // A webhook can have confirmed this payment independently of our refresh.
+            refreshFailed = true
+          }
+        }
         if (!current()) return
         const result = await privateRequest<{ checkouts: Checkout[] }>('/api/mercadopago/checkouts?jobId=' + encodeURIComponent(active.jobId!), 'GET', undefined, { 'X-Lysto-Customer-Id': customerId })
         if (!current()) return
         const canonical = result.checkouts.find(c => c.job_id === active.jobId && c.extra_id === null && (!active.checkoutId || c.id === active.checkoutId))
+        if ((!canonical && active.checkoutId) || (refreshFailed && ['ready', 'creating'].includes(canonical?.status ?? ''))) {
+          throw new Error(paymentCheckFailed)
+        }
         setPaymentStatus(canonical?.status ?? null)
         if (canonical?.status === 'approved') { clearPendingPayment(customerId); clearRequestDraft(customerId); clearRequestPhotos(customerId) }
-      } catch (failure) { if (current()) setError(requestError(failure)) }
+      } catch (failure) {
+        if (current()) setError(failure instanceof PrivateRequestError && [401, 403].includes(failure.status) ? requestError(failure) : paymentCheckFailed)
+      }
       finally {
         if (paymentCheckRef.current?.promise === task) {
           paymentCheckRef.current = null
@@ -242,6 +279,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
   async function pay() {
     if (paymentBusyRef.current || paymentCheckRef.current || uploadBusy || !uploaded || !customerId || pendingError) return
     if (!pendingRef.current && (preview?.status !== 'ready' || !preview.previewId || draft.quote?.id !== preview.previewId)) return
+    if (!pendingRef.current && expiresAt !== null && expiresAt <= Date.now()) { setPreview(expiredPreview); return }
     if (!pendingRef.current && !scheduleAvailable(answers.schedule, new Date())) { returnToSchedule(); return }
     paymentBusyRef.current = true; setPaymentBusy(true); setError('')
     let command = pendingRef.current
@@ -312,7 +350,7 @@ function RequestWizard({ customerId = '', initialData = emptyInventory, initialI
     </fieldset>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {pending && draft.step === 'review' && <div className={styles.note}><p>El pedido está pendiente de confirmar. Reintentar conserva la misma referencia y evita duplicarlo.</p></div>}
-    {draft.step === 'payment' && <section className={styles.statusPanel} aria-busy={paymentBusy || paymentCheckBusy}><div className={styles.statusIcon} data-tone={presentation.tone}>{presentation.tone === 'success' ? <Check size={31} aria-hidden /> : <Clock3 size={28} aria-hidden />}</div><h1 className={styles.title}>{presentation.title}</h1><p className={styles.lead}>{presentation.message}</p><EquipmentRow equipment={equipment} /><p className={styles.small}>{pending?.jobId ? `Referencia del servicio: ${pending.jobId}` : 'Tu pago todavía no se confirmó.'}</p><button className={styles.textButton} disabled={paymentBusy || paymentCheckBusy} onClick={() => void checkPayment(true)}>Actualizar estado del pago</button>{(!paymentStatus || paymentStatus === 'ready' || paymentStatus === 'creating') && pending?.jobId && <button className={styles.primary} disabled={paymentBusy || paymentCheckBusy || !!pendingError} onClick={() => void pay()}>{paymentBusy ? 'Preparando el pago…' : 'Continuar el mismo pago'}</button>}<Link className={paymentStatus === 'approved' || (paymentStatus && !['ready', 'creating'].includes(paymentStatus)) ? styles.primary : styles.textButton} href={pending?.jobId ? `/app/trabajos/${pending.jobId}` : '/app/trabajos'}>Ver servicio</Link><Link className={styles.textButton} href="/app/trabajos">Ir a Servicios</Link></section>}
+    {draft.step === 'payment' && <section className={styles.statusPanel} aria-busy={paymentBusy || paymentCheckBusy}><div className={styles.statusIcon} data-tone={presentation.tone}>{presentation.tone === 'success' ? <Check size={31} aria-hidden /> : <Clock3 size={28} aria-hidden />}</div><h1 className={styles.title}>{presentation.title}</h1><p className={styles.lead}>{presentation.message}</p><EquipmentRow equipment={equipment} /><p className={styles.small}>{pending?.jobId ? `Referencia del servicio: ${pending.jobId}` : 'Tu pago todavía no se confirmó.'}</p><button className={styles.textButton} disabled={paymentBusy || paymentCheckBusy} onClick={() => void checkPayment(true)}>Actualizar estado del pago</button>{!error && (!paymentStatus || paymentStatus === 'ready' || paymentStatus === 'creating') && pending?.jobId && <button className={styles.primary} disabled={paymentBusy || paymentCheckBusy || !!pendingError} onClick={() => void pay()}>{paymentBusy ? 'Preparando el pago…' : 'Continuar el mismo pago'}</button>}<Link className={paymentStatus === 'approved' || (paymentStatus && !['ready', 'creating'].includes(paymentStatus)) ? styles.primary : styles.textButton} href={pending?.jobId ? `/app/trabajos/${pending.jobId}` : '/app/trabajos'}>Ver servicio</Link><Link className={styles.textButton} href="/app/trabajos">Ir a Servicios</Link></section>}
     {draft.step !== 'payment' && <div className={styles.footer}>
       {!errors.length || draft.step === 'orientation' ? null : <p role="status" className={styles.small}>{draft.step === 'issue' ? 'Elegí una opción para continuar.' : draft.step === 'location' ? 'Elegí o completá la ubicación del aire.' : draft.step === 'details' ? 'Completá el dato del servicio para continuar.' : 'Elegí un día y una franja para continuar.'}</p>}
       {invalidCharacteristics && <p role="status" className={styles.error}>Revisá la capacidad declarada: ingresá un número entre 1.000 y 30.000 frigorías o dejalo vacío si no lo sabés.</p>}
