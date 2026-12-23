@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Field, Input } from '@/components/ui/input'
-import { ArgentineAddressFields } from '@/components/location/argentine-address-fields'
+import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
 import { AIR_CONDITIONING_ISSUES, TIME_WINDOWS } from '@/lib/domain/constants'
 import {
   calculateServiceQuote,
@@ -149,7 +149,7 @@ export function PricingCalculator({
     )
       return
     if (!locationProof) {
-      setNotice('Elegí la provincia y seleccioná una dirección de la lista para continuar.')
+      setNotice(ADDRESS_SELECTION_REQUIRED)
       return
     }
     setBusy(true)
@@ -365,7 +365,10 @@ export function PricingCalculator({
               <ArgentineAddressFields idPrefix="quote-location" value={address}
                 labels={{ street: 'Calle', number: 'Altura', city: 'Localidad', province: 'Provincia' }}
                 groupClassName="col-span-full" fieldClassName="space-y-2" inputClassName={fieldClass}
-                disabled={busy || !canOperations} onProofChange={setLocationProof}
+                disabled={busy || !canOperations} onProofChange={proof => {
+                  setLocationProof(proof)
+                  if (proof && notice === ADDRESS_SELECTION_REQUIRED) setNotice('')
+                }}
                 onChange={next => { setAddress(next); setRouteConfirmed(false) }} />
               <Field label="Fecha">
                 <Input

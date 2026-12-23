@@ -71,6 +71,7 @@ function Registration({ initial }: { initial: OnboardingContext }) {
   const [documentUrl, setDocumentUrl] = useState<{ id: string; url: string } | null>(null)
   const [viewApplication, setViewApplication] = useState(false)
   const [locationProof, setLocationProof] = useState('')
+  const [verifyingAddress, setVerifyingAddress] = useState(false)
   const mounted = useRef(true)
   const locked = useRef(false)
   const readEpoch = useRef(0)
@@ -87,6 +88,7 @@ function Registration({ initial }: { initial: OnboardingContext }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(context.application)
   const pendingAssets = !!avatarFile || pendingDocuments.length > 0
   const disabled = !hydrated || busy || uploading || conflict
+  const saveDisabled = disabled || pendingAssets || verifyingAddress
   const isForm = editable || step === 6 && (state === 'linking' || state === 'unavailable') || viewApplication
 
   useEffect(() => { mounted.current = true; setHydrated(true); return () => { mounted.current = false } }, [])
@@ -160,8 +162,12 @@ function Registration({ initial }: { initial: OnboardingContext }) {
     setErrors((current) => { const next = { ...current }; delete next[key]; return next })
   }
   async function save(next: number | 'exit', validate = true) {
-    if (locked.current || disabled || pendingAssets || !editable) return
+    if (locked.current || saveDisabled || !editable) return
     const invalid = validate ? validateRegistrationStep(step, draft, context) : {}
+    // Profile and address use consecutive versions. Validate the selection
+    // before either write, including when saving an incomplete draft to exit.
+    if ((draft.address ?? '') !== (context.application.address ?? '') && !locationProof)
+      invalid.address = 'Elegí la provincia y seleccioná una dirección de la lista para continuar.'
     setErrors(invalid); setError(''); setMessage('')
     if (Object.keys(invalid).length) { requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return }
     locked.current = true; setBusy(true)
@@ -261,11 +267,11 @@ function Registration({ initial }: { initial: OnboardingContext }) {
     return <><FullAddressCombobox id={id} label="Dirección" value={draft.address ?? ''} disabled={disabled}
       revisionKey={`${context.application.professionalId}:${context.application.version}`}
       className={styles.field}
-      ariaInvalid={!!errors.address} ariaDescribedBy={`${id}-hint${errors.address ? ` ${id}-error` : ''}`}
+      ariaInvalid={!!errors.address} ariaDescribedBy={errors.address ? `${id}-error` : undefined}
       onChange={(value) => { setLocationProof(''); update('address', value) }}
-        onSelectionStart={() => setLocationProof('')}
+      onSelectionStart={() => setLocationProof('')}
+      onVerifyingChange={setVerifyingAddress}
       onResolved={({ value, proof }) => { setLocationProof(proof); update('address', value) }} />
-      <p id={`${id}-hint`} className={styles.hint}>Escribí calle y número y elegí la opción que corresponda a tu localidad y provincia. Si hay muchas coincidencias, podés agregar la localidad para afinar la búsqueda.</p>
       {errors.address && <small id={`${id}-error`} className={styles.fieldError}>{errors.address}</small>}</>
   }
   function groupError(key: string) { return errors[key] ? <p className={styles.fieldError} role="alert">{errors[key]}</p> : null }
@@ -290,9 +296,9 @@ function Registration({ initial }: { initial: OnboardingContext }) {
   if (denied) return <div className={styles.root}><section className={styles.final}><ShieldCheck /><h1>Volvé a ingresar</h1><p>La sesión terminó o ya no tiene acceso a esta postulación.</p><Link className={styles.primary} href="/equipo/login?next=%2Fpro%2Fonboarding">Ingresar de nuevo</Link></section></div>
   return <div className={styles.root} aria-busy={busy}>
     <header className={styles.header}>
-      <button type="button" className={styles.iconButton} aria-label="Volver" disabled={disabled || pendingAssets} onClick={() => { if (viewApplication) setViewApplication(false); else if (!editable) router.replace('/pro/dashboard'); else if (step > 0) navigate(step - 1); else void save('exit', false) }}><ArrowLeft aria-hidden="true" /></button>
+      <button type="button" className={styles.iconButton} aria-label="Volver" disabled={saveDisabled} onClick={() => { if (viewApplication) setViewApplication(false); else if (!editable) router.replace('/pro/dashboard'); else if (step > 0) navigate(step - 1); else void save('exit', false) }}><ArrowLeft aria-hidden="true" /></button>
       <span>Tu alta en Lysto</span>
-      {editable ? <button type="button" disabled={disabled || pendingAssets} className={styles.textButton} onClick={() => void save('exit', false)}>Guardar y salir</button> : pendingAssets ? <span className={styles.hint}>Foto sin guardar</span> : <Link className={styles.textButton} href="/pro/dashboard">Mi panel</Link>}
+      {editable ? <button type="button" disabled={saveDisabled} className={styles.textButton} onClick={() => void save('exit', false)}>Guardar y salir</button> : pendingAssets ? <span className={styles.hint}>Foto sin guardar</span> : <Link className={styles.textButton} href="/pro/dashboard">Mi panel</Link>}
     </header>
     {isForm && <>
       <nav aria-label="Pasos de la postulación" className={styles.progress}>
@@ -386,7 +392,7 @@ function Registration({ initial }: { initial: OnboardingContext }) {
         <footer className={styles.footer}>
           {pendingAssets && <p className={styles.notice}>Guardá o quitá los archivos seleccionados antes de continuar o salir.</p>}
           {message && <p role="status" className={styles.saved}><CheckCircle2 aria-hidden="true" />{message}</p>}
-          {editable && <button className={styles.primary} type="submit" form="registration-form" disabled={disabled || pendingAssets || step === 5 && (!accepted || dirty || !context.legal || !context.requirements)}>{busy ? 'Guardando…' : step === 5 ? 'Enviar postulación' : returnToReview ? 'Volver a revisión' : 'Guardar y continuar'}</button>}
+          {editable && <button className={styles.primary} type="submit" form="registration-form" disabled={saveDisabled || step === 5 && (!accepted || dirty || !context.legal || !context.requirements)}>{busy ? 'Guardando…' : step === 5 ? 'Enviar postulación' : returnToReview ? 'Volver a revisión' : 'Guardar y continuar'}</button>}
           {!editable && viewApplication && <button type="button" className={styles.primary} disabled={disabled || pendingAssets} onClick={() => setViewApplication(false)}>Volver al estado de mi alta</button>}
           {step === 5 && <p className={styles.hint}>Tu información se enviará a revisión.</p>}
           {editable && <button type="button" className={styles.textButton} disabled={disabled || dirty || pendingAssets} onClick={() => void refresh()}>Actualizar información guardada</button>}

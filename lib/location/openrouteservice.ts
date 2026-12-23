@@ -1,6 +1,7 @@
 import 'server-only'
 import { z } from 'zod'
 import { findArgentineProvince } from './provinces'
+import { normalizeLocationText as normalize, normalizeRoutingStreet as streetName } from './search-query'
 
 const optionalProviderText = z.unknown().transform(value => typeof value === 'string' ? value : undefined).optional()
 const responseSchema = z.object({ features: z.array(z.object({
@@ -10,8 +11,6 @@ const responseSchema = z.object({ features: z.array(z.object({
     country_a: z.string(), region: z.string().optional(), region_a: z.string().optional(),
     confidence: z.number().optional(), accuracy: z.string().optional(), match_type: z.string().optional() })
 })) })
-const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
-const streetName = (text: string) => normalize(text).replace(/^(avenida|av|calle) /, '')
 const municipality = (text: string) => normalize(text) === 'berazategui oeste' ? 'berazategui' : normalize(text)
 type StructuredAddress = { street: string; number: string; city?: string; province?: string }
 
@@ -33,7 +32,9 @@ async function geocodeAddress(address: string, apiKey: string, fetcher: typeof f
     headers: { Authorization: apiKey }, cache: 'no-store', signal: AbortSignal.timeout(8_000)
   })
   if (!response.ok) throw new Error(`ors_geocoding_http_${response.status}`)
-  const data = responseSchema.parse(await response.json())
+  const parsed = responseSchema.safeParse(await response.json().catch(() => null))
+  if (!parsed.success) throw new Error('geocoding_invalid_response')
+  const data = parsed.data
   const candidates = data.features.filter(({ properties: p }) => p.layer === 'address' && number && p.housenumber === number &&
     p.street && streetName(p.street) === expectedStreet &&
     (expectedProvince?.id === '02' || !expectedCity || [p.locality, p.localadmin, p.county].some(value => value && municipality(value) === expectedCity)) &&

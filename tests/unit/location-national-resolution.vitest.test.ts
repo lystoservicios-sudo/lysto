@@ -40,6 +40,49 @@ function ors(location = locations[0], layer = 'address') {
 beforeEach(() => { state.georef.mockReset(); state.rpc.mockReset(); vi.stubEnv('OPENROUTESERVICE_API_KEY', '') })
 afterEach(() => vi.unstubAllEnvs())
 describe('verified national addresses without expanding commercial coverage', () => {
+  it.each([{ street: 'Mitre' }, { city: 'Villa María' }])('rejects a different provider result without IDs: %j', async context => {
+    state.georef.mockResolvedValue([official()])
+    const googleFetcher = vi.fn(async () => Response.json(google()))
+    await expect(resolveArgentineAddress({ ...selection(), cityId: undefined, streetId: undefined, ...context },
+      { apiKey: 'fixture', googleFetcher })).rejects.toThrow('address_unresolved')
+    expect(googleFetcher).not.toHaveBeenCalled()
+  })
+
+  it.each([429, 503])('retains an exact official point during a temporary ORS outage (%s)', async status => {
+    state.georef.mockResolvedValue([official()])
+    const orsFetcher = vi.fn(async () => new Response(null, { status }))
+    await expect(resolveArgentineAddress(selection(), { orsApiKey: 'fixture', orsFetcher })).resolves.toMatchObject({
+      source: 'georef', formattedAddress: official().nomenclatura, latitude: locations[0].lat, longitude: locations[0].lon })
+    expect(orsFetcher).toHaveBeenCalledTimes(1)
+  })
+  it('does not retry a failed provider or invent coordinates when there is no official point', async () => {
+    state.georef.mockResolvedValue([official(locations[0], false)])
+    const orsFetcher = vi.fn(async () => new Response(null, { status: 503 }))
+    await expect(resolveArgentineAddress(selection(), { orsApiKey: 'fixture', orsFetcher })).rejects.toThrow('ors_geocoding_http_503')
+    expect(orsFetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('resolves GRL and General to the same street without dropping the actual name', async () => {
+    const record = official(locations[0], false)
+    record.calle.nombre = 'GRL BELGRANO'
+    record.nomenclatura = 'GRL BELGRANO 123, Córdoba, Córdoba'
+    state.georef.mockResolvedValue([record])
+    const result = ors()
+    result.features[0].properties.street = 'General Belgrano'
+    const orsFetcher = vi.fn(async () => Response.json(result))
+    await expect(resolveArgentineAddress({ ...selection(), street: record.calle.nombre }, { orsApiKey: 'fixture', orsFetcher }))
+      .resolves.toMatchObject({ street: record.calle.nombre, source: 'georef_openrouteservice' })
+    expect(orsFetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['google', 'ors'])('does not report malformed %s data as user input errors', async provider => {
+    state.georef.mockResolvedValue([official(locations[0], false)])
+    const fetcher = vi.fn(async () => Response.json({ invalid: true }))
+    await expect(resolveArgentineAddress(selection(), {
+      apiKey: 'fixture', orsApiKey: provider === 'ors' ? 'fixture' : '', googleFetcher: fetcher, orsFetcher: fetcher
+    })).rejects.toThrow('geocoding_invalid_response')
+  })
+
   it.each(locations)('verifies and signs a precise Google address in $province', async location => {
     state.georef.mockResolvedValue([official(location)])
     const address = await resolveArgentineAddress(selection(location), { apiKey: 'fixture', orsApiKey: '', googleFetcher: vi.fn(async () => Response.json(google(location))) })

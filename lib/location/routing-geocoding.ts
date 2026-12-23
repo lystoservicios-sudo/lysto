@@ -2,15 +2,21 @@ import 'server-only'
 import { georefAddresses, georefCensusAddressPoints, type GeorefAddress } from './georef'
 import { geocodeArgentineOpenRouteAddress, geocodeOpenRouteAddress } from './openrouteservice'
 import { findArgentineProvince } from './provinces'
+import { normalizeLocationText as normalize, normalizeRoutingStreet as streetName } from './search-query'
 
-const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
-const streetName = (value: string) => normalize(value).replace(/^(avenida|av|calle) /, '')
 const caba = (value: string) => ['caba', 'ciudad autonoma de buenos aires', 'capital federal', 'ciudad de buenos aires'].includes(normalize(value))
 
 async function geocodeAddress(address: string, apiKey: string, fetcher: typeof fetch, selectedAddress: GeorefAddress | undefined, national: boolean) {
   const geocode = national ? geocodeArgentineOpenRouteAddress : geocodeOpenRouteAddress
   try { return { ...await geocode(address, apiKey, fetcher), coordinateSource: 'openrouteservice' as const } }
-  catch (error) { if (!(error instanceof Error) || error.message !== 'address_ambiguous') throw error }
+  catch (error) {
+    // A temporary outage does not invalidate an already verified GeoRef
+    // house number. Never suppress rejected credentials or invent a point.
+    const temporary = error instanceof Error && (error.name === 'TimeoutError' || /^ors_geocoding_http_(429|5\d\d)$/.test(error.message))
+    if (temporary && selectedAddress && selectedAddress.ubicacion.lat !== null && selectedAddress.ubicacion.lon !== null) {
+      console.warn('ors_geocoding_temporarily_unavailable')
+    } else if (!(error instanceof Error) || error.message !== 'address_ambiguous') throw error
+  }
   // Pelias may return only a city centroid in Argentina. GeoRef supplies official
   // street/house-number coordinates for some addresses; never use its city centroid.
   const parts = address.split(',').map(part => part.trim()).filter(part => part && normalize(part) !== 'argentina')
@@ -43,7 +49,7 @@ async function geocodeAddress(address: string, apiKey: string, fetcher: typeof f
     province: provinceId === '02' ? 'Ciudad Autónoma de Buenos Aires' : province?.name
   }), coordinateSource: 'openrouteservice' as const }
   const selected = unique[0]
-  return { formattedAddress: selected.nomenclatura, latitude: selected.ubicacion.lat!, longitude: selected.ubicacion.lon!,
+  return { formattedAddress: selectedAddress?.nomenclatura ?? selected.nomenclatura, latitude: selected.ubicacion.lat!, longitude: selected.ubicacion.lon!,
     province: findArgentineProvince(selected.provincia.id)!.name,
     precision: 'range_interpolated' as const, coordinateSource: 'georef' as const }
 }

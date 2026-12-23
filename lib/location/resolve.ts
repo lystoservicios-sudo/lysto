@@ -5,6 +5,7 @@ import { georefAddresses } from './georef'
 import { geocodeVerifiedAddress } from './google-geocoding'
 import { geocodeSelectedArgentineAddress } from './routing-geocoding'
 import { findArgentineProvince } from './provinces'
+import { normalizeLocationText } from './search-query'
 
 export async function resolveArgentineAddress(raw: unknown, options?: {
   apiKey?: string
@@ -22,8 +23,8 @@ export async function resolveArgentineAddress(raw: unknown, options?: {
   }, options?.georefFetcher)
   const exact = matches.filter((item) =>
     String(item.altura.valor) === input.number &&
-    (!input.streetId || item.calle.id === input.streetId) &&
-    (!input.cityId || item.localidad.id === input.cityId) &&
+    (input.streetId ? item.calle.id === input.streetId : normalizeLocationText(item.calle.nombre ?? '') === normalizeLocationText(input.street)) &&
+    (input.cityId ? item.localidad.id === input.cityId : normalizeLocationText(item.localidad.nombre) === normalizeLocationText(input.city)) &&
     item.provincia.id === requestedProvince.id
   )
   if (exact.length !== 1 || !exact[0].calle.id || !exact[0].calle.nombre) throw new Error(exact.length ? 'address_ambiguous' : 'address_unresolved')

@@ -21,6 +21,17 @@ describe('profile persistence through guarded versioned assets', () => {
     expect(await completeProfileAction(initial, new FormData())).toMatchObject({ status: 'error' })
     expect(mocks.write).not.toHaveBeenCalled()
   })
+  it('checks the address proof before writing any profile fields, including after a long pause', async () => {
+    mocks.read.mockResolvedValue({ ...session, profile: { ...profile, phone: '' }, address: null })
+    const form = new FormData()
+    Object.entries({ ...address, phone: profile.phone }).forEach(([key, value]) => form.set(key, String(value)))
+    form.set('location_proof', issueLocationProof({ street: address.street, number: address.number,
+      city: address.city, province: address.province, provinceId: '06', cityId: '06014010', streetId: '0601401000001',
+      formattedAddress: 'Corrientes 1234, Buenos Aires, Argentina', latitude: -34.6, longitude: -58.4,
+      precision: 'rooftop', source: 'georef_google' }, proofSecret, new Date(Date.now() - 31 * 60_000)))
+    expect(await completeProfileAction(initial, form)).toMatchObject({ status: 'error', message: expect.stringContaining('dirección') })
+    expect(mocks.write).not.toHaveBeenCalled()
+  })
   it('requires an allowed origin before resolving authority', async () => {
     mocks.origin.mockRejectedValue(new Error('origin'))
     expect(await completeProfileAction(initial, new FormData())).toMatchObject({ status: 'error' })

@@ -42,15 +42,19 @@ const rawGeorefAddressSchema = z.object({
   ubicacion: z.object({ lat: z.number().nullable(), lon: z.number().nullable() })
 })
 export const georefAddressSchema = rawGeorefAddressSchema.transform(withLocality)
-const addressResponse = z.object({ ...page, direcciones: z.array(georefAddressSchema) })
+// A crossing or an incomplete record in a large GeoRef page must not drop
+// its valid neighbours. An entirely malformed page remains a provider error.
+const addressResponse = z.object({ ...page, direcciones: z.array(georefAddressSchema.nullable().catch(null))
+  .refine(items => items.length === 0 || items.some(Boolean))
+  .transform(items => items.filter(item => item !== null)) })
 export type GeorefAddress = z.infer<typeof georefAddressSchema>
 
 const endpoint = 'https://apis.datos.gob.ar/georef/api/v2.0'
-const provinceOrder = (id: string) => id === '02' ? 0 : id === '06' ? 1 : 2
-
-function orderAddresses(addresses: GeorefAddress[]) {
+function orderAddresses(addresses: GeorefAddress[], city?: string) {
+  const requested = city && normalizeLocationText(city)
+  const cityOrder = (address: GeorefAddress) => requested && normalizeLocationText(address.localidad.nombre) !== requested ? 1 : 0
   const pointOrder = (address: GeorefAddress) => address.ubicacion.lat !== null && address.ubicacion.lon !== null ? 0 : 1
-  return [...addresses].sort((a, b) => pointOrder(a) - pointOrder(b) || provinceOrder(a.provincia.id) - provinceOrder(b.provincia.id) ||
+  return [...addresses].sort((a, b) => pointOrder(a) - pointOrder(b) || cityOrder(a) - cityOrder(b) ||
     a.localidad.nombre.localeCompare(b.localidad.nombre, 'es-AR'))
 }
 
@@ -64,7 +68,7 @@ async function get<T>(path: string, params: URLSearchParams, schema: z.ZodType<T
     cache: 'no-store', signal: AbortSignal.timeout(8_000), headers: { Accept: 'application/json' }
   })
   if (!response.ok) throw new Error('georef_unavailable')
-  const parsed = schema.safeParse(await response.json())
+  const parsed = schema.safeParse(await response.json().catch(() => null))
   if (!parsed.success) throw new Error('georef_invalid_response')
   return parsed.data
 }
@@ -85,11 +89,16 @@ export async function georefCensusAddressPoints(address: GeorefAddress, fetcher:
     .map(withLocality)
 }
 
+// INDEC census locality codes have eight digits. The finer locality IDs
+// use ten digits and must be sent to the other GeoRef filter.
+const localityFilter = (id: string) => /^\d{8}$/.test(id) ? 'localidad_censal' : 'localidad'
+
 function context(input: LocationSuggestionInput) {
-  const params = new URLSearchParams({ max: '8' })
+  const params = new URLSearchParams({ max: input.kind === 'address' && input.streetId ? '100' : '8' })
   const province = findArgentineProvince(input.provinceId || input.province)
   if (province) params.set('provincia', province.id)
-  if (input.cityId || input.city) params.set('localidad', input.cityId || input.city || '')
+  if (input.cityId) params.set(localityFilter(input.cityId), input.cityId)
+  else if (input.city) params.set('localidad', input.city)
   return params
 }
 
@@ -104,7 +113,7 @@ export async function georefAddresses(input: LocationSuggestionInput, fetcher: t
     // Apply the selected province before max. Locality and census locality are
     // separate scopes inside that province, never broader geographic fallbacks.
     const results = await Promise.allSettled(query.provinces.flatMap(province => {
-      const scopes: Record<string, string>[] = query.cityId ? [{ localidad: query.cityId }] : query.city
+      const scopes: Record<string, string>[] = query.cityId ? [{ [localityFilter(query.cityId)]: query.cityId }] : query.city
         ? [{ localidad: query.city }, { localidad_censal: query.city }] : [{}]
       return scopes.map(scope => get('direcciones', new URLSearchParams({ max: '100', provincia: province,
         direccion: query.direction, ...scope }), addressResponse, fetcher))
@@ -114,13 +123,17 @@ export async function georefAddresses(input: LocationSuggestionInput, fetcher: t
       const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
       throw failure?.reason ?? new Error('georef_unavailable')
     }
-    return orderAddresses(pages.flatMap(result => result.direcciones).filter(item =>
-      query.provinces.includes(item.provincia.id) && item.calle.id &&
-      normalizeAddressStreet(item.calle.nombre ?? '') === normalizeAddressStreet(query.street) &&
-      String(item.altura.valor).toLowerCase() === query.number.toLowerCase() &&
-      (!query.cityId || item.localidad.id === query.cityId) &&
-      (!query.city || [item.localidad.nombre, item.localidad_censal.nombre].some(name => normalizeLocationText(name) === normalizeLocationText(query.city!)))
-    ))
+    const street = normalizeAddressStreet(query.street)
+    return orderAddresses(pages.flatMap(result => result.direcciones).filter(item => {
+      const official = normalizeAddressStreet(item.calle.nombre ?? '')
+      // Only discovery permits an omitted military title. Keep the full
+      // official name and identity for explicit selection and revalidation.
+      return query.provinces.includes(item.provincia.id) && item.calle.id &&
+        (official === street || official === 'general ' + street) &&
+        String(item.altura.valor).toLowerCase() === query.number.toLowerCase() &&
+        (!query.cityId || item.localidad.id === query.cityId) &&
+        (!query.city || [item.localidad.nombre, item.localidad_censal.nombre].some(name => normalizeLocationText(name) === normalizeLocationText(query.city!)))
+    }), query.city)
   }
   const params = context(value)
   const parts = value.query.split(',').map(part => part.trim())

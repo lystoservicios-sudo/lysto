@@ -5,11 +5,25 @@ import { CompleteProfileForm } from '@/components/auth/customer-forms'
 import { ConnectedCustomerAddresses } from '@/components/customer/connected-customer-addresses'
 import { HomeForm, configuration } from '@/components/customer/hogar/hogar-forms'
 import { RequestLocationStep } from '@/features/service-request/request-location-step'
+import { selectUnitAddress, withLocationProvider } from './location-provider-fixture'
 
 const emptyPage = { items: [], total: 0, nextCursor: null }
 afterEach(() => vi.unstubAllGlobals())
 
 describe('customer location entry points', () => {
+  it.each(['Más', 'Hogar', 'Pedir'])('clears an invalid selection alert after verification in %s', async (entry) => {
+    vi.stubGlobal('fetch', withLocationProvider(vi.fn()))
+    if (entry === 'Más') render(<ConnectedCustomerAddresses initialPage={emptyPage} />)
+    else if (entry === 'Hogar') render(<HomeForm flow={{ type: 'home', value: configuration(), key: 'key', existing: false }} addresses={[]} homes={[]} busy={false} locked={false} onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />)
+    else {
+      render(<RequestLocationStep customerId="00000000-0000-4000-8000-000000000001" data={{ homes: [], addresses: [], equipment: [] }} equipmentId={null} selection={null} onData={vi.fn()} onEquipmentCreated={vi.fn()} onSelect={vi.fn()} onLock={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Añadir hogar' }))
+    }
+    fireEvent.submit(screen.getByRole('combobox', { name: 'Dirección' }).closest('form')!)
+    expect(screen.getByRole('alert').textContent).toContain('una dirección')
+    await selectUnitAddress()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
   it('uses one address field in profile completion and carries a location proof field', () => {
     render(<CompleteProfileForm missing={['street', 'number', 'city', 'province', 'property_type']} next="/app" address={null} />)
     expect(screen.getByRole('combobox', { name: 'Dirección' })).toBeTruthy()

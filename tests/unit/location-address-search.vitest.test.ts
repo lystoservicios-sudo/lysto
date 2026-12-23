@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { suggestLocations } from '@/lib/location/georef'
+import { addressSearchQuery } from '@/lib/location/search-query'
 import type { LocationSuggestionInput } from '@/lib/location/contracts'
 import * as provinceCatalog from '@/lib/location/provinces'
 
@@ -72,6 +73,77 @@ describe('Argentine province catalog', () => {
 })
 
 describe('full address search regressions', () => {
+  it.each([
+    ['Av. 9 de Julio 500', 'Av. 9 de Julio', '500'],
+    ['Calle 23 N°5871', 'Calle 23', '5871'],
+    ['C. 23 Nº 5871', 'C. 23', '5871'],
+    ['Calle C 300', 'Calle C', '300'],
+    ['Calle 23, 5871', 'Calle 23', '5871'],
+    ['Corrientes Nro. 1234', 'Corrientes', '1234'],
+    ['Corrientes #1234', 'Corrientes', '1234'],
+    ['Corrientes 1.234', 'Corrientes', '1234'],
+    ['Av. 9 de Julio', 'Av. 9 de Julio', '']
+  ])('distinguishes the street from height notation in %s', (query, street, number) => {
+    expect(addressSearchQuery({ query, kind: 'address', provinceId: '06' })).toMatchObject({ street, number, city: undefined })
+  })
+
+  it.each([
+    ['14', 'San Martin 100, Cordoba', 'Cordoba'],
+    ['14', 'San Martin 100, Cordoba, Córdoba', 'Cordoba'],
+    ['82', 'San Martín 100, Santa Fe', 'Santa Fe'],
+    ['90', 'San Martín 100, San Miguel de Tucumán', 'San Miguel de Tucumán'],
+    ['38', 'San Martín 100, San Salvador de Jujuy', 'San Salvador de Jujuy'],
+    ['06', 'Calle 23 N° 5871 - Berazategui, Buenos Aires', 'Berazategui']
+  ])('respects the typed city in %s / %s', async (provinceId, query, city) => {
+    const fetcher = provider(() => [])
+    await suggestLocations({ kind: 'address', provinceId, query }, fetcher)
+    expect(requests(fetcher).map(params => params.get('localidad') ?? params.get('localidad_censal'))).toEqual([city, city])
+  })
+
+  it.each([
+    ['26', 'San Martín 100, Chubut'],
+    ['14', 'San Martín 100, Provincia de Córdoba'],
+    ['94', 'San Martín 100, Tierra del Fuego, Antártida e Islas del Atlántico Sur']
+  ])('does not invent a city for a province-only suffix in %s / %s', (provinceId, query) => {
+    expect(addressSearchQuery({ query, kind: 'address', provinceId }).city).toBeUndefined()
+  })
+
+  it.each(['Belgrano', 'Gral. Belgrano', 'General Belgrano'])('offers the official street for %s, keeping its full name and ID', async query => {
+    const calle = { categoria: 'CALLE', id: '066580100704335', nombre: 'GRL BELGRANO' }
+    const quilmes = { ...west, calle, altura: { unidad: null, valor: 123 },
+      localidad: { id: '0665801007', nombre: 'Quilmes Oeste' }, localidad_censal: { id: '06658010', nombre: 'Quilmes' } }
+    const fetcher = provider(() => [quilmes, { ...quilmes, calle: { ...calle, id: 'other', nombre: 'VILLA BELGRANO' } }])
+    const results = await suggestLocations({ kind: 'address', provinceId: '06', query: query + ' 123, Quilmes' }, fetcher)
+    expect(results).toEqual([expect.objectContaining({ streetId: calle.id, street: calle.nombre, number: '123' })])
+  })
+
+  it('keeps valid results alongside a non-address without a height', async () => {
+    const fetcher = vi.fn(async () => Response.json({ cantidad: 2, total: 2, inicio: 0, parametros: {},
+      direcciones: [{ ...caba, altura: { unidad: null, valor: null } }, caba] }))
+    await expect(suggestLocations({ kind: 'address', provinceId: '02', query: 'Corrientes 1234' }, fetcher))
+      .resolves.toEqual([expect.objectContaining({ streetId: caba.calle.id })])
+  })
+
+  it('ranks a precise match in the requested city before another neighbourhood sharing the census locality', async () => {
+    const other = { ...west, localidad: { id: '0609101003', nombre: 'Barrio Norte' }, ubicacion: census.ubicacion }
+    const fetcher = provider(() => [other, census])
+    const results = await suggestLocations({ kind: 'address', provinceId: '06', query: 'Calle 23 5871, Berazategui' }, fetcher)
+    expect(results.map(item => item.city)).toEqual(['Berazategui', 'Barrio Norte'])
+  })
+
+  it('reports an upstream HTML error as a provider failure', async () => {
+    await expect(suggestLocations({ kind: 'address', provinceId: '02', query: 'Corrientes 1234' },
+      async () => new Response('<html>Not JSON</html>'))).rejects.toThrow('georef_invalid_response')
+  })
+
+  it('addresses census identities in the dedicated GeoRef scope when confirming a choice', async () => {
+    const fetcher = provider(() => [census])
+    await suggestLocations({ kind: 'address', query: '5871', street: 'CALLE 23', city: 'Berazategui',
+      cityId: census.localidad_censal.id, province: 'Buenos Aires', streetId: census.calle.id }, fetcher)
+    expect(Object.fromEntries(requests(fetcher)[0])).toMatchObject({ provincia: '06', localidad_censal: '06091010' })
+    expect(requests(fetcher)[0].has('localidad')).toBe(false)
+  })
+
   it('survives a failed census scope while preserving only exact matches from the successful locality scope', async () => {
     const wrongStreet = { ...caba, calle: { ...caba.calle, id: 'other-street', nombre: 'CABO CORRIENTES' } }
     const wrongHeight = { ...caba, altura: { unidad: null, valor: 123 } }

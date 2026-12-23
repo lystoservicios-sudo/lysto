@@ -7,6 +7,7 @@ import { requireRole } from '@/lib/auth/session'
 import { enforceRateLimit } from '@/lib/security/rate-limit'
 import { writeCustomerAsset } from '@/lib/customer-assets/service'
 import { canonicalizeAddressMutation } from '@/lib/location/mutation'
+import type { Json } from '@/lib/supabase/database.types'
 import type { AuthActionState } from '../actions'
 
 export async function completeProfileAction(_state: AuthActionState, formData: FormData): Promise<AuthActionState> {
@@ -21,11 +22,11 @@ export async function completeProfileAction(_state: AuthActionState, formData: F
     if (!parsed.success) return errorState('Revisá los datos pendientes. Completá nombre, teléfono y una dirección válida.')
     const data = parsed.data
     const missing = missingCustomerFields(session.profile, session.address)
-    if (missing.some((key) => ['first_name', 'last_name', 'phone'].includes(key))) {
-      await writeCustomerAsset(authority, 'profile', { firstName: data.first_name, lastName: data.last_name, phone: data.phone, notificationPreference: session.profile.notification_preference }, session.profile.id, session.profile.version)
-    }
+    // Check the signed selection before either write. It can expire while
+    // someone finishes their personal information.
+    const current = session.address
+    let canonical: Json | undefined
     if (missing.some((key) => ['street', 'number', 'city', 'province', 'property_type'].includes(key))) {
-      const current = session.address
       const needsLocation = missing.some((key) => ['street', 'number', 'city', 'province'].includes(key))
       const access = Object.fromEntries(Object.entries({
         hasElevator: current?.has_elevator, hasParking: current?.has_parking,
@@ -37,12 +38,20 @@ export async function completeProfileAction(_state: AuthActionState, formData: F
         floor: current?.floor ?? null, apartment: current?.apartment ?? null, reference: current?.reference ?? null, postalCode: current?.postal_code ?? null,
         isDefault: current?.is_default ?? true, access, locationProof: textValue(formData, 'location_proof')
       }
-      let canonical: Omit<typeof addressData, 'locationProof'>
       try {
         canonical = canonicalizeAddressMutation(addressData, needsLocation ? null : current && {
           street: current.street, number: current.number, city: current.city, province: current.province
         })
-      } catch { return errorState('Revisá los datos pendientes. Elegí una dirección válida de la lista.') }
+      } catch (error) {
+        if (error instanceof Error && error.message === 'location_proof_expired')
+          return errorState('Venció la verificación de tu dirección. Volvé a elegirla de la lista para continuar.')
+        return errorState('Revisá los datos pendientes. Elegí una dirección válida de la lista.')
+      }
+    }
+    if (missing.some((key) => ['first_name', 'last_name', 'phone'].includes(key))) {
+      await writeCustomerAsset(authority, 'profile', { firstName: data.first_name, lastName: data.last_name, phone: data.phone, notificationPreference: session.profile.notification_preference }, session.profile.id, session.profile.version)
+    }
+    if (canonical) {
       await writeCustomerAsset(authority, 'address', canonical, current?.id ?? null, current?.version ?? null)
     }
     const saved = await readCustomerSession(authority.client)

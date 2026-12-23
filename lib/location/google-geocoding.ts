@@ -16,8 +16,11 @@ export async function geocodeVerifiedAddress(address: string, apiKey: string, fe
   const params = new URLSearchParams({ address, components: 'country:AR', language: 'es', key: apiKey })
   const response = await fetcher(`https://maps.googleapis.com/maps/api/geocode/json?${params}`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
   if (!response.ok) throw new Error('geocoding_unavailable')
-  const data = googleResponse.parse(await response.json())
-  if (data.status !== 'OK') throw new Error('address_unresolved')
+  const parsed = googleResponse.safeParse(await response.json().catch(() => null))
+  if (!parsed.success) throw new Error('geocoding_invalid_response')
+  const data = parsed.data
+  if (data.status === 'ZERO_RESULTS') throw new Error('address_unresolved')
+  if (data.status !== 'OK') throw new Error('geocoding_unavailable')
   const candidates = data.results.filter((item) => !item.partial_match && ['ROOFTOP', 'RANGE_INTERPOLATED'].includes(item.geometry.location_type))
   if (candidates.length !== 1) throw new Error('address_ambiguous')
   const selected = candidates[0]

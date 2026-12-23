@@ -6,6 +6,12 @@
 .option span { color: #64748b; font-size: .75rem; line-height: 1rem; }
 .busy { position: absolute; right: .75rem; top: 50%; width: .85rem; height: .85rem; margin-top: -.425rem; border: 2px solid rgb(148 163 184 / .35); border-top-color: #2563eb; border-radius: 999px; animation: location-spin .65s linear infinite; pointer-events: none; }
 .status { margin: .35rem 0 0; color: #64748b; font-size: .78rem; line-height: 1.1rem; }
+.error { color: #aa322b; font-size: .875rem; line-height: 1.3rem; }
+.retry { min-height: 2.75rem; color: #1d4ed8; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 640px) {
+  .menu { position: static; width: 100%; margin-top: .35rem; max-height: min(16rem, 38dvh); }
+  .option { overflow-wrap: anywhere; }
+}
 @keyframes location-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .busy { animation: none; border-color: #2563eb; } }
 

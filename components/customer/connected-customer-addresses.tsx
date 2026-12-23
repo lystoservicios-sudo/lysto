@@ -7,7 +7,7 @@ import { FormFeedback } from './states'
 import { assetError, assetRequest, type AssetPage } from '@/lib/customer-assets/client'
 import { addressInputSchema, type CustomerAssetAddress } from '@/lib/customer-assets/contracts'
 import { moreStyles } from './more/more-ui'
-import { ArgentineAddressFields } from '@/components/location/argentine-address-fields'
+import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
 import styles from './customer-secondary.module.css'
 
 const blankAddress: CustomerAssetAddress = {
@@ -89,7 +89,7 @@ export function ConnectedCustomerAddresses({
       .every((field) => savedAddress[field] === value[field])
     if (!locationProof && !unchangedLocation) {
       setFailed(true)
-      setMessage('Elegí la provincia y seleccioná una dirección de la lista para continuar.')
+      setMessage(ADDRESS_SELECTION_REQUIRED)
       return
     }
     const parsed = addressInputSchema.safeParse(
@@ -240,7 +240,13 @@ export function ConnectedCustomerAddresses({
             <ArgentineAddressFields
                 value={{ street: value.street, number: value.number, city: value.city, province: value.province }}
                 onChange={(location) => setValue((current) => ({ ...current, ...location }))}
-                onProofChange={setLocationProof}
+                onProofChange={proof => {
+                  setLocationProof(proof)
+                  if (proof && message === ADDRESS_SELECTION_REQUIRED) {
+                    setFailed(false)
+                    setMessage('')
+                  }
+                }}
                 labels={{ street: 'Calle *', number: 'Número *', city: 'Ciudad *', province: 'Provincia *' }}
                 idPrefix="address-location"
                 revisionKey={value.id || 'new'}

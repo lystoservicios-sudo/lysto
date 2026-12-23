@@ -15,6 +15,8 @@ export async function locationRoute(request: Request, handler: () => Promise<Res
   } catch (error) {
     if (error instanceof RateLimitExceeded) return rateLimitResponse(error)
     if (error instanceof ApiError || error instanceof ZodError || error instanceof SyntaxError) return apiErrorResponse(error)
+    if (error instanceof Error && ['address_ambiguous', 'address_unresolved', 'outside_coverage'].includes(error.message))
+      return apiErrorResponse(new ApiError('location_selection_required'))
     return apiErrorResponse(new ApiError('service_unavailable'))
   }
 }

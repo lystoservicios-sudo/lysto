@@ -75,6 +75,7 @@ async function fillPersonal() {
   fireEvent.change(screen.getByRole('combobox', { name: 'Dirección' }), { target: { value: 'Calle Falsa 123' } })
   fireEvent.click(await screen.findByRole('option', { name: personal.address }))
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Dirección' })).toHaveProperty('value', personal.address))
+  expect(screen.getByRole('button', { name: 'Guardar y continuar' })).toHaveProperty('disabled', false)
 }
 beforeEach(() => { addressTransport(); mocks.account = { configured: true, linked: false }; mocks.refresh.mockResolvedValue(mocks.account); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}) })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); mocks.request.mockReset(); mocks.replace.mockReset() })
@@ -97,6 +98,40 @@ it('validates only the current group without requesting incomplete future groups
   expect(screen.getByText(/teléfono.*8 números/i)).toBeTruthy()
   expect(screen.queryByText(/Agregá al menos un horario semanal/)).toBeNull()
   expect(mocks.request).not.toHaveBeenCalled()
+})
+it('does not partially save a technician before the address is selected and confirmed', () => {
+  const context = { ...initial, application: { ...personal, address: '' } }
+  transport(context)
+  render(<ConnectedProfessionalOnboarding initial={context} />)
+  fireEvent.change(screen.getByLabelText('Teléfono'), { target: { value: '1123456789' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Provincia' }), { target: { value: '02' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Dirección' }), { target: { value: 'Calle Falsa 123' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y continuar' }))
+  expect(mocks.request).not.toHaveBeenCalled()
+  expect(screen.getByText(/seleccioná una dirección de la lista/i)).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: 'Dirección' })).toHaveProperty('value', 'Calle Falsa 123')
+})
+it('shows the verification in progress and lets the technician save once it completes', async () => {
+  const context = { ...initial, application: { ...personal, address: '' } }
+  transport(context)
+  let finish!: (response: Response) => void
+  addressTransport(() => new Promise<Response>(resolve => { finish = resolve }))
+  render(<ConnectedProfessionalOnboarding initial={context} />)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Provincia' }), { target: { value: '02' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Dirección' }), { target: { value: 'Calle Falsa 123' } })
+  fireEvent.click(await screen.findByRole('option', { name: personal.address }))
+  expect(screen.getByText('Verificando dirección…')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Guardar y continuar' })).toHaveProperty('disabled', true)
+  expect(screen.getByRole('button', { name: 'Guardar y salir' })).toHaveProperty('disabled', true)
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y continuar' }))
+  expect(mocks.request).not.toHaveBeenCalled()
+  await act(async () => { finish(Response.json({ address: selectedAddress, proof: selectedProof })) })
+  expect(screen.queryByText('Verificando dirección…')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y continuar' }))
+  await screen.findByRole('heading', { name: 'Tu oficio' })
+  expect(mocks.request).toHaveBeenCalledWith('/api/professional/onboarding/address', 'POST', {
+    address: personal.address, locationProof: selectedProof, expectedVersion: 1
+  })
 })
 it('does not lose the confirmed version when the independent address save fails', async () => {
   transport(initial); const real = mocks.request.getMockImplementation()!; let failed = false

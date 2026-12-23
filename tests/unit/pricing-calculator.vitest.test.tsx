@@ -48,6 +48,7 @@ describe('pricing calculator gross split configuration', () => {
     expect(writes).toHaveLength(0)
     expect(screen.getByText('Elegí la provincia y seleccioná una dirección de la lista para continuar.')).toBeTruthy()
     await selectUnitAddress()
+    expect(screen.queryByText('Elegí la provincia y seleccioná una dirección de la lista para continuar.')).toBeNull()
     fireEvent.change(screen.getByLabelText('Identificador del cliente (para guardar)'), { target: { value: '10000000-0000-4000-8000-000000000001' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }))
     await waitFor(() => expect(writes).toHaveLength(1))

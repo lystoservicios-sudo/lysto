@@ -16,7 +16,7 @@ import { Choice, Choices, ScreenHeading } from './request-screen-parts'
 import styles from './request-screens.module.css'
 import { AirPlacementTransition, type AirTransitionOrigin } from './request-air-transition'
 import type { EquipmentScreenAnchor } from '@/components/customer/hogar/equipment-anchor'
-import { ArgentineAddressFields } from '@/components/location/argentine-address-fields'
+import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
 
 const HomeScene = dynamic(() => import('@/components/customer/hogar/home-scene'), { ssr: false, loading: () => <p className={styles.status}>Preparando la vista del ambiente…</p> })
 const blankAddress = { label: '', street: '', number: '', city: '', province: '', floor: '', apartment: '', postalCode: '', reference: '', propertyType: 'apartment' as CustomerAssetAddress['propertyType'], isDefault: false, access: {} as CustomerAssetAddress['access'] }
@@ -43,8 +43,16 @@ export function RequestLocationStep({ customerId, data, equipmentId, selection, 
   const [terrace, setTerrace] = useState(false)
   const [windows, setWindows] = useState<'small' | 'large' | 'mixed'>('mixed')
   const [newAddress, setNewAddress] = useState(blankAddress)
-  const [locationProof, setLocationProof] = useState('')
-  const [selectedAddress, setSelectedAddress] = useState(context.address?.id ?? '')
+  const [locationProof, updateProof] = useState('')
+  const [selectedAddress, updateSelectedAddress] = useState(context.address?.id ?? '')
+  function setLocationProof(proof: string) {
+    updateProof(proof)
+    if (proof && error === ADDRESS_SELECTION_REQUIRED) setError('')
+  }
+  function setSelectedAddress(id: string) {
+    updateSelectedAddress(id)
+    if (id && error === ADDRESS_SELECTION_REQUIRED) setError('')
+  }
   const [roomKind, setRoomKind] = useState<RoomKind>('living')
   const [roomVariant, setRoomVariant] = useState('compact')
   const [roomName, setRoomName] = useState('')
@@ -193,7 +201,7 @@ export function RequestLocationStep({ customerId, data, equipmentId, selection, 
   async function createHome(event: FormEvent) {
     event.preventDefault()
     if (!selectedAddress && !locationProof) {
-      setError('Elegí una dirección de las opciones para confirmar la ubicación.')
+      setError(ADDRESS_SELECTION_REQUIRED)
       return
     }
     try {
@@ -206,7 +214,7 @@ export function RequestLocationStep({ customerId, data, equipmentId, selection, 
     if (!address) return
     const unchangedLocation = (['street', 'number', 'city', 'province'] as const).every(key => newAddress[key] === address[key])
     if (!locationProof && !unchangedLocation) {
-      setError('Elegí una dirección de las opciones para confirmar la ubicación.')
+      setError(ADDRESS_SELECTION_REQUIRED)
       return
     }
     void run({ kind: 'save-address', input: { ...newAddress, ...(locationProof ? { locationProof } : {}), propertyType: address.propertyType, id: address.id, expectedVersion: address.version } })

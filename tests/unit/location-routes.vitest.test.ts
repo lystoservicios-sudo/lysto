@@ -38,6 +38,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('private location HTTP routes', () => {
+  it.each(['address_ambiguous', 'address_unresolved', 'outside_coverage'])('distinguishes %s from provider downtime', async code => {
+    state.resolve.mockRejectedValue(new Error(code))
+    const response = await POST(new Request('http://localhost/api/location/resolve', { method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+      body: JSON.stringify({ street: 'AV CORRIENTES', number: '1234', city: 'San Nicolás', province: 'CABA' }) }))
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'location_selection_required' })
+    expect(state.issue).not.toHaveBeenCalled()
+    expect(state.remember).not.toHaveBeenCalled()
+  })
+
   it('returns private suggestions to an authenticated customer', async () => {
     const response = await GET(new Request('http://localhost/api/location/suggestions?kind=province&query=buenos'))
     expect(response.status).toBe(200)

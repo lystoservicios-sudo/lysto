@@ -17,7 +17,7 @@ import {
   type RoomKind
 } from '@/lib/customer-homes/contracts'
 import { roomKindsForHome } from '@/lib/customer-homes/model'
-import { ArgentineAddressFields } from '@/components/location/argentine-address-fields'
+import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
 import styles from './customer-hogar.module.css'
 
 export const airTypes = [
@@ -120,8 +120,10 @@ export function HomeForm({
   const hasTerraceRoom = configuredRooms.some((room) => room.kind === 'terrace')
   const [newAddress, setNewAddress] = useState(blankAddress)
   const [locationProof, setLocationProof] = useState('')
+  const linkedAddresses = new Set(homes.flatMap(home => [home.addressId, ...(home.addressIds ?? [])]))
+  const availableAddresses = addresses.filter(address => !address.archivedAt && !linkedAddresses.has(address.id))
   const [addressMode, setAddressMode] = useState<'existing' | 'new'>(
-    addresses.some((a) => !homes.some((h) => h.addressId === a.id)) ? 'existing' : 'new'
+    availableAddresses.length ? 'existing' : 'new'
   )
   const [formError, setFormError] = useState('')
   const savedAddress = useRef(value.addressId)
@@ -135,7 +137,7 @@ export function HomeForm({
     event.preventDefault()
     setFormError('')
     if (!flow.existing && addressMode === 'new' && !locationProof) {
-      setFormError('Elegí la provincia y seleccioná una dirección de la lista para continuar.')
+      setFormError(ADDRESS_SELECTION_REQUIRED)
       return
     }
     const candidate = {
@@ -302,7 +304,11 @@ export function HomeForm({
                   type="radio"
                   name="address-mode"
                   checked={addressMode === 'existing'}
-                  onChange={() => setAddressMode('existing')}
+                  disabled={!availableAddresses.length}
+                  onChange={() => {
+                    setAddressMode('existing')
+                    if (formError === ADDRESS_SELECTION_REQUIRED) setFormError('')
+                  }}
                 />
                 Usar una dirección guardada
               </label>
@@ -328,13 +334,11 @@ export function HomeForm({
                   onChange={(e) => patch({ addressId: e.target.value })}
                 >
                   <option value="">Elegí una dirección</option>
-                  {addresses
-                    .filter((a) => !a.archivedAt && !homes.some((h) => h.addressId === a.id))
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.label} · {addressLabel(a)}
-                      </option>
-                    ))}
+                  {availableAddresses.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label} · {addressLabel(a)}
+                    </option>
+                  ))}
                 </select>
               </Field>
             ) : (
@@ -342,7 +346,10 @@ export function HomeForm({
                 <ArgentineAddressFields
                   value={{ street: newAddress.street, number: newAddress.number, city: newAddress.city, province: newAddress.province }}
                   onChange={(location) => setNewAddress((current) => ({ ...current, ...location }))}
-                  onProofChange={setLocationProof}
+                  onProofChange={proof => {
+                    setLocationProof(proof)
+                    if (proof && formError === ADDRESS_SELECTION_REQUIRED) setFormError('')
+                  }}
                   labels={{ street: 'Calle', number: 'Número', city: 'Ciudad', province: 'Provincia' }}
                   idPrefix="new-address"
                   groupClassName={styles.formGrid}

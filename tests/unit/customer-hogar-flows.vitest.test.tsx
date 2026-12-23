@@ -80,6 +80,17 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sceneBoundary.current = null })
 
 describe('Hogar complete functional flows', () => {
+  it('does not offer archived or already linked addresses when creating another home', () => {
+    const data = snapshot()
+    data.homes[0].addressIds = [ids.address, ids.otherAddress]
+    data.addresses.push({ ...address, id: ids.otherAddress, label: 'Domicilio vinculado' },
+      { ...address, id: ids.newAddress, label: 'Domicilio archivado', archivedAt: '2026-11-02' })
+    renderHogar(data)
+    click('Añadir otro hogar')
+    expect(screen.getByRole('radio', { name: 'Crear una dirección' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: 'Usar una dirección guardada' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('combobox', { name: 'Provincia' })).toBeTruthy()
+  })
   it('creates a high-rise apartment with its own visual features and an empty internal floor', async () => {
     beginCreation({ homes: [], addresses: [address], equipment: [] })
     chooseSavedAddress()

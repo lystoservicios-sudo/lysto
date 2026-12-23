@@ -5,6 +5,8 @@ import { FullAddressCombobox } from './full-address-combobox'
 import { findArgentineProvince } from '@/lib/location/provinces'
 import styles from './location-fields.module.css'
 
+export const ADDRESS_SELECTION_REQUIRED = 'Elegí la provincia y seleccioná una dirección de la lista para continuar.'
+
 export type AddressFieldValue = { street: string; number: string; city: string; province: string }
 export type AddressLabels = { street: string; number: string; city: string; province: string }
 

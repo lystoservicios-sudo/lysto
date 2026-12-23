@@ -35,20 +35,15 @@ export async function selectFixtureLocation(page: Page, options: { full?: boolea
     })
     await page.route('**/api/location/resolve', route => route.fulfill({ json: { address: fixtureLocation, proof: fixtureLocationProof() } }))
   }
-  if (options.full) {
-    await page.getByRole('combobox', { name: 'Dirección', exact: true }).fill('Rivadavia 1234')
-  } else {
-    const suffix = options.starred ? ' *' : ''
-    for (const [name, value] of [['Provincia', 'CABA'], ['Ciudad', 'San Nicolás'], ['Calle', 'Rivadavia']]) {
-      await page.getByRole('combobox', { name: name + suffix, exact: true }).fill(value)
-      await page.getByRole('listbox', { name: `${name}${suffix} opciones`, exact: true }).getByRole('option').first().click()
-    }
-    await page.getByRole('combobox', { name: 'Número' + suffix, exact: true }).fill('1234')
-  }
+  await page.getByRole('combobox', { name: 'Provincia', exact: true }).selectOption(fixtureLocation.provinceId)
+  const direction = page.getByRole('combobox', { name: 'Dirección', exact: true })
+  await direction.fill('Rivadavia 1234')
   const resolved = page.waitForResponse(response => new URL(response.url()).pathname === '/api/location/resolve' && response.request().method() === 'POST')
-  const label = options.full ? 'Dirección' : 'Número' + (options.starred ? ' *' : '')
-  await page.getByRole('listbox', { name: `${label} opciones`, exact: true }).getByRole('option').first().click()
-  expect((await resolved).ok()).toBe(true)
-  if (options.full) await expect(page.getByRole('combobox', { name: 'Dirección', exact: true })).toHaveValue(fixtureLocation.formattedAddress)
-  else await expect(page.getByRole('combobox', { name: 'Calle' + (options.starred ? ' *' : ''), exact: true })).toHaveValue(fixtureLocation.street)
+  await page.getByRole('listbox', { name: 'Dirección opciones', exact: true }).getByRole('option', { name: /Rivadavia 1234/i }).first().click()
+  const response = await resolved
+  expect(response.ok()).toBe(true)
+  const { address }: { address: ResolvedAddress } = await response.json()
+  expect(address.provinceId).toBe(fixtureLocation.provinceId)
+  expect(address.number).toBe(fixtureLocation.number)
+  await expect(direction).toHaveValue(options.full ? address.formattedAddress : `${address.street} ${address.number}, ${address.city}, ${address.province}`)
 }

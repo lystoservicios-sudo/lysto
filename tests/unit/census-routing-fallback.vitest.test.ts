@@ -37,7 +37,8 @@ describe('exact official census house-number routing fallback', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const selected = georefAddressSchema.parse(localityWithoutPoint)
     await expect(geocodeSelectedArgentineAddress(address, 'fixture-provider', selected, provider())).resolves.toMatchObject({
-      latitude: censusAddressPoint.ubicacion.lat, longitude: censusAddressPoint.ubicacion.lon, coordinateSource: 'georef'
+      latitude: censusAddressPoint.ubicacion.lat, longitude: censusAddressPoint.ubicacion.lon, coordinateSource: 'georef',
+      formattedAddress: localityWithoutPoint.nomenclatura
     })
     expect(selected).toMatchObject({ localidad: localityWithoutPoint.localidad, ubicacion: { lat: null, lon: null } })
   })
