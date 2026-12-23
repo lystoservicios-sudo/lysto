@@ -117,5 +117,20 @@ select pg_temp.fixture_set_config('request.jwt.claims','{"sub":"97100000-0000-40
 set local role authenticated;
 select throws_ok($$select public.read_professional_job_context('97800000-0000-4000-8000-000000000001')$$,'42501','Current approved professional required','Editable metadata cannot acquire professional context access');
 reset role;
+-- A draft and an unscheduled warranty revisit retain the same lead-time
+-- protection as other requests once a visit is actually scheduled.
+insert into public.service_requests(id,customer_id,category_id,issue_type_id,address_id,status)
+select '97700000-0000-4000-8000-000000000004',customer_id,category_id,issue_type_id,address_id,'draft'
+from public.service_requests where id='97700000-0000-4000-8000-000000000001';
+insert into public.service_requests(id,customer_id,category_id,issue_type_id,address_id,status,replacement_of_request_id)
+select '97700000-0000-4000-8000-000000000005',customer_id,category_id,issue_type_id,address_id,'pending_assignment',id
+from public.service_requests where id='97700000-0000-4000-8000-000000000001';
+select is((select count(*) from public.service_requests where id in
+    ('97700000-0000-4000-8000-000000000004','97700000-0000-4000-8000-000000000005')
+    and preferred_date is null and booking_not_before is not null),2::bigint,'Unscheduled work keeps a booking deadline');
+select throws_ok($$update public.service_requests set preferred_date=booking_not_before-1
+  where id='97700000-0000-4000-8000-000000000004'$$,'22023','booking_notice_required','Draft cannot be scheduled too early');
+select throws_ok($$update public.service_requests set preferred_date=booking_not_before-1
+  where id='97700000-0000-4000-8000-000000000005'$$,'22023','booking_notice_required','A revisit cannot be scheduled too early');
 select * from finish();
 rollback;
