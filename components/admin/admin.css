@@ -161,7 +161,7 @@
 .adm-record-filters, .adm-directory-fields { margin-bottom: 12px }
 .adm-record-filters select { flex: 1 1 160px }
 .adm-record-filters .adm-search { flex: 2 1 220px; max-width: none }
-.adm-directory-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px }
+.adm-directory-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(212px, .72fr) minmax(166px, .54fr); gap: 12px }
 .adm-directory-fields label { font-size: .875rem; font-weight: 600; display: grid; align-items: start; gap: 6px; min-width: 0 }
 .adm-directory-fields :is(input, select) { width: 100% }
 .adm-directory-fields + .adm-row-count { margin-bottom: 8px }
@@ -290,6 +290,8 @@
 .adm-calculator label > select, .adm-calculator label > input:not([type=checkbox],[type=radio]) { width: 100% }
 .adm-calculator :where(input,select,textarea) { font-size: .9375rem }
 @media (max-width: 1050px) {
+  .adm-directory-fields { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) }
+  .adm-directory-fields label:first-child { grid-column: 1/-1 }
   .adm-metrics { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .adm-metric { padding: 16px; gap: 8px; flex-wrap: wrap }
   .adm-two-col { grid-template-columns: minmax(0,1fr) }
@@ -323,8 +325,7 @@
   .adm-inline, .adm-list-item { gap: 10px }
   .adm-list-item > .adm-button, .adm-operation a { padding-inline: 12px }
   .adm-equal-col, .adm-form-grid, .adm-report-groups { grid-template-columns: minmax(0,1fr) }
-  .adm-queue-metrics, .adm-directory-fields { grid-template-columns: repeat(2, minmax(0,1fr)) }
-  .adm-directory-fields label:first-child { grid-column: 1/-1 }
+  .adm-queue-metrics { grid-template-columns: repeat(2, minmax(0,1fr)) }
   .adm-queue-metrics button { padding: 12px 14px; gap: 3px }
   .adm-queue-metrics small { font-size: .75rem }
   .adm-report-groups button { padding: 12px; column-gap: 16px }
@@ -346,10 +347,13 @@
   .adm-calculator .adm-quotes, .adm-quotes > details > div > :first-child { padding: 12px }
   .adm-quotes :is(dl,.space-y-2) > div { flex-wrap: wrap; gap: 6px }
 }
+@media (max-width: 520px) {
+  .adm-directory-fields { grid-template-columns: minmax(0,1fr) }
+}
 @media (max-width: 365px) {
   .adm-workspace-bar .adm-button svg:first-child, .adm-operation .adm-button svg, .adm-list-item .adm-button svg { display: none }
   .adm-workspace-bar > span { max-width: 82px }
-  .adm-module-grid, .adm-directory-fields { grid-template-columns: minmax(0,1fr) }
+  .adm-module-grid { grid-template-columns: minmax(0,1fr) }
   .adm-metrics { grid-template-columns: minmax(0,1fr) }
   .adm-queue-metrics button { padding: 12px }
   .adm-queue-metrics span { font-size: .8125rem }
