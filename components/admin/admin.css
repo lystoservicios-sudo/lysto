@@ -276,6 +276,12 @@
 .adm-quotes > details > div > :first-child { box-shadow: none; border-radius: 12px; background-color: var(--adm-canvas); padding: 16px }
 .adm-quotes .adm-field input { margin-top: 8px }
 .adm-quotes > :not(details) { box-shadow: none }
+.adm-scope-option {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: #344c69;
+  font-size: .875rem; line-height: 1.5; border: 1px solid var(--lysto-line); border-radius: 12px;
+}
+.adm-scope-option:has(:checked) { color: #1047a4; font-weight: 600; background: var(--lysto-active-soft); border-color: #598ee5; }
+.adm-scope-option:focus-within { outline: 2px solid var(--adm-blue); outline-offset: 2px; }
 .adm-calculator .adm-jump-links { margin-top: 16px }
 .adm-calculator > .grid > div:first-child > :where(section,div) { scroll-margin-block: 90px 32px }
 .adm-calculator :is(button,a), .adm-quotes :is(button,a) { text-wrap: balance; white-space: normal; overflow-wrap: anywhere; min-height: 44px }

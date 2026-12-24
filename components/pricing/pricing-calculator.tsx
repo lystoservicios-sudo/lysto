@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Header } from '@/components/admin/admin-ui'
 import { Card } from '@/components/ui/card'
-import { Field, Input } from '@/components/ui/input'
+import { Field, Input, Textarea } from '@/components/ui/input'
 import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
 import { AIR_CONDITIONING_ISSUES, TIME_WINDOWS } from '@/lib/domain/constants'
 import { CUSTOMER_BOOKING_NOTICE, earliestCustomerVisitDay } from '@/lib/scheduling/customer-booking-notice'
@@ -25,7 +25,7 @@ const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2
 export function PricingCalculator({
   canFinance = false,
   canOperations = true,
-  customers,
+  customers = [],
   initialCustomerId = '',
   hasOlderCustomers = false
 }: {
@@ -263,38 +263,40 @@ export function PricingCalculator({
           <Card className="space-y-4 p-5 shadow-none">
             <h2 className="text-xl font-bold">Trabajo y equipo</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Problema">
-                <select
-                  className={fieldClass}
-                  value={input.issue}
-                  onChange={(e) =>
-                    setInput({
-                      ...input,
-                      issue: e.target.value as QuoteInput['issue'],
-                      scenario: undefined
-                    })
-                  }
-                >
-                  {AIR_CONDITIONING_ISSUES.map((issue) => (
-                    <option key={issue.slug} value={issue.slug}>
-                      {issue.title}
-                    </option>
+              <div className="sm:col-span-2">
+                <Field label="Problema">
+                  <select
+                    className={fieldClass}
+                    value={input.issue}
+                    onChange={(e) =>
+                      setInput({
+                        ...input,
+                        issue: e.target.value as QuoteInput['issue'],
+                        scenario: undefined
+                      })
+                    }
+                  >
+                    {AIR_CONDITIONING_ISSUES.map((issue) => (
+                      <option key={issue.slug} value={issue.slug}>
+                        {issue.title}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <fieldset className="min-w-0 sm:col-span-2">
+                <legend className="mb-2 text-sm font-semibold">Alcance previsto</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {scenarioCodes[input.issue].map(code => (
+                    <label key={code} className="adm-scope-option">
+                      <input type="radio" name="scope" value={code}
+                        checked={code === (input.scenario ?? scenarioCodes[input.issue][0])}
+                        onChange={() => update('scenario', code)} />
+                      <span>{referenceCatalog[code].label}</span>
+                    </label>
                   ))}
-                </select>
-              </Field>
-              <Field label="Alcance previsto">
-                <select
-                  className={fieldClass}
-                  value={input.scenario ?? scenarioCodes[input.issue][0]}
-                  onChange={(e) => update('scenario', e.target.value as QuoteInput['scenario'])}
-                >
-                  {scenarioCodes[input.issue].map((code) => (
-                    <option key={code} value={code}>
-                      {referenceCatalog[code].label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                </div>
+              </fieldset>
               <Field label="Capacidad (frigorías/h)">
                 <select
                   className={fieldClass}
@@ -477,12 +479,12 @@ export function PricingCalculator({
                   />
                   Verifiqué este trayecto para el domicilio, fecha y horario indicados.
                 </label>
-                <Field label="Fundamento del traslado manual">
-                  <Input
+                <Field label="Fundamento del traslado manual" hint="Indicá la fuente y las condiciones del trayecto en al menos 15 caracteres.">
+                  <Textarea
                     aria-label="Fundamento del traslado manual"
                     value={manualRouteReason}
                     onChange={(event) => setManualRouteReason(event.target.value)}
-                    placeholder="Fuente y condiciones relevadas del trayecto"
+                    rows={3}
                   />
                 </Field>
               </div>
@@ -495,13 +497,13 @@ export function PricingCalculator({
           </Card>
           <Card className="space-y-4 p-5 shadow-none">
             <h2 id="materiales" className="text-xl font-bold">Materiales y repuestos</h2>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Concepto">
-                <Input
-                  value={materialDescription}
-                  onChange={(e) => setMaterialDescription(e.target.value)}
-                />
-              </Field>
+            <Field label="Concepto">
+              <Input
+                value={materialDescription}
+                onChange={(e) => setMaterialDescription(e.target.value)}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-4">
               <Field label="Precio unitario">
                 <Input
                   type="number"
@@ -573,7 +575,7 @@ export function PricingCalculator({
                   Nueva revisión del presupuesto #{replaces.id.slice(0, 8)}. El cliente se conserva.
                 </p>
                 <Field label="Motivo de la nueva revisión">
-                  <Input
+                  <Textarea
                     aria-label="Motivo de la nueva revisión"
                     value={revisionReason}
                     onChange={(event) => setRevisionReason(event.target.value)}
@@ -590,33 +592,21 @@ export function PricingCalculator({
                 </Button>
               </div>
             ) : null}
-            {customers ? (
-              <>
-                <Field label="Cliente del presupuesto">
-                  <select className={fieldClass} disabled={Boolean(replaces)} value={customerId}
-                    onChange={event => setCustomerId(event.target.value)}>
-                    <option value="">Elegí un cliente para guardar</option>
-                    {customerId && !customers.some(customer => customer.id === customerId) && (
-                      <option value={customerId}>Cliente del presupuesto original</option>
-                    )}
-                    {customers.map(customer => (
-                      <option key={customer.id} value={customer.id}>{customer.nickname} · #{customer.id.slice(0, 8)}</option>
-                    ))}
-                  </select>
-                </Field>
-                {(hasOlderCustomers || !customers.length) && !replaces && <p className="text-sm">
-                  Para cotizar a otro cliente, abrí su ficha desde <a href="/admin/clientes" target="_blank" rel="noopener">Clientes en otra pestaña</a>.
-                </p>}
-              </>
-            ) : <Field label="Identificador del cliente (para guardar)">
-              <Input
-                aria-label="Identificador del cliente (para guardar)"
-                disabled={Boolean(replaces)}
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                placeholder="Cliente asociado al presupuesto"
-              />
-            </Field>}
+            <Field label="Cliente del presupuesto">
+              <select className={fieldClass} disabled={Boolean(replaces)} value={customerId}
+                onChange={event => setCustomerId(event.target.value)}>
+                <option value="">Elegí un cliente para guardar</option>
+                {customerId && !customers.some(customer => customer.id === customerId) && (
+                  <option value={customerId}>Cliente del presupuesto original</option>
+                )}
+                {customers.map(customer => (
+                  <option key={customer.id} value={customer.id}>{customer.nickname} · #{customer.id.slice(0, 8)}</option>
+                ))}
+              </select>
+            </Field>
+            {(hasOlderCustomers || !customers.length) && !replaces && <p className="text-sm">
+              Para cotizar a otro cliente, abrí su ficha desde <a href="/admin/clientes" target="_blank" rel="noopener">Clientes en otra pestaña</a>.
+            </p>}
             <div className="flex flex-wrap gap-3">
               <Button
                 disabled={
@@ -629,7 +619,7 @@ export function PricingCalculator({
                 }
                 onClick={() => void calculate(false)}
               >
-                {busy ? 'Procesando…' : 'Calcular con datos del servidor'}
+                {busy ? 'Procesando…' : 'Verificar presupuesto'}
               </Button>
               <Button
                 variant="secondary"
@@ -735,7 +725,7 @@ export function PricingCalculator({
               </p>
             </Field>
             <Field label="Fuente de las tarifas">
-              <Input
+              <Textarea
                 value={policy.source}
                 onChange={(e) => setPolicy({ ...policy, source: e.target.value })}
               />
@@ -783,8 +773,8 @@ export function PricingCalculator({
               </Field>
             ))}
           </div>
-          <Field label="Motivo y evidencia de la decisión financiera">
-            <Input
+          <Field label="Motivo y evidencia de la decisión financiera" hint="Ingresá al menos 15 caracteres para guardar las tarifas.">
+            <Textarea
               aria-label="Motivo y evidencia de la decisión financiera"
               value={policyReason}
               onChange={(event) => setPolicyReason(event.target.value)}

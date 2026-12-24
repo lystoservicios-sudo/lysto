@@ -27,6 +27,17 @@ function mountCalculator(canFinance = true) {
 }
 
 describe('pricing calculator gross split configuration', () => {
+  it('shows the full scope and resets it to an available option after changing the problem', async () => {
+    mountCalculator()
+    const first = await screen.findByRole('radio', { name: 'Detección de fuga y carga de gas (mano de obra)' })
+    await waitFor(() => expect(first.matches(':disabled')).toBe(false))
+    expect(first.matches(':checked')).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: 'Limpieza y mantenimiento sin desinstalación' }))
+    expect(first.matches(':checked')).toBe(false)
+    fireEvent.change(screen.getByLabelText('Problema'), { target: { value: 'instalacion' } })
+    expect(screen.getByRole('radio').matches(':checked')).toBe(true)
+    expect(screen.queryByRole('radio', { name: /fuga/ })).toBeNull()
+  })
   it('preselects the customer from the directory without asking the operator for an ID', async () => {
     const customers = [{ id: '10000000-0000-4000-8000-000000000001', nickname: 'Cliente Prueba' }]
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/pricing/policy'
@@ -75,18 +86,18 @@ describe('pricing calculator gross split configuration', () => {
       throw new Error(`Unexpected request: ${path}`)
     })
     vi.stubGlobal('fetch', withLocationProvider(domain))
-    const { container } = render(<PricingCalculator />)
+    const { container } = render(<PricingCalculator customers={[{ id: '10000000-0000-4000-8000-000000000001', nickname: 'Cliente Prueba' }]} />)
     await waitFor(() => expect((container.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(false))
     fireEvent.change(screen.getByRole('combobox', { name: 'Provincia' }), { target: { value: '02' } }); fireEvent.change(screen.getByRole('combobox', { name: 'Dirección' }), { target: { value: 'Corrientes 456' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Calcular con datos del servidor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Verificar presupuesto' }))
     expect(writes).toHaveLength(0)
     expect(screen.getByText('Elegí la provincia y seleccioná una dirección de la lista para continuar.')).toBeTruthy()
     await selectUnitAddress()
     expect(screen.queryByText('Elegí la provincia y seleccioná una dirección de la lista para continuar.')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Identificador del cliente (para guardar)'), { target: { value: '10000000-0000-4000-8000-000000000001' } })
+    fireEvent.change(screen.getByLabelText('Cliente del presupuesto'), { target: { value: '10000000-0000-4000-8000-000000000001' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }))
     await waitFor(() => expect(writes).toHaveLength(1))
-    expect(writes[0]).toMatchObject({ save: true, address: { street: 'Corrientes', number: '456', city: 'Buenos Aires', province: 'Buenos Aires' } })
+    expect(writes[0]).toMatchObject({ save: true, customerId: '10000000-0000-4000-8000-000000000001', address: { street: 'Corrientes', number: '456', city: 'Buenos Aires', province: 'Buenos Aires' } })
   })
   it('loads a legacy policy without exposing a six-percent provider estimate or saving/approving anything', async () => {
     const { container, legacyPolicy, writes } = mountCalculator()

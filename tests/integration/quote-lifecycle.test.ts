@@ -748,9 +748,9 @@ describe('versioned service quote lifecycle', () => {
       const page = await context.newPage()
       await page.goto(new URL('/admin/calculadora', app!.baseURL).href)
       const { street, number, city, province } = await selectFixtureLocation(page)
-      await page
-        .getByRole('textbox', { name: 'Identificador del cliente (para guardar)' })
-        .fill(fixture.accounts.customerA.entityId)
+      const customer = page.getByRole('combobox', { name: 'Cliente del presupuesto', exact: true })
+      await customer.selectOption(fixture.accounts.customerA.entityId)
+      expect(await customer.inputValue()).toBe(fixture.accounts.customerA.entityId)
       await page
         .getByRole('checkbox', { name: 'Cargar un traslado relevado por operaciones' })
         .check()
@@ -777,12 +777,13 @@ describe('versioned service quote lifecycle', () => {
       const id = (await saved.json()).quoteId
       const row = (
         await database!.query(
-          'select created_by,manual_route_reason,address from public.service_quotes where id=$1',
+          'select created_by,customer_id,manual_route_reason,address from public.service_quotes where id=$1',
           [id]
         )
       ).rows[0]
       expect(row).toMatchObject({
         created_by: fixture.accounts.operations.profileId,
+        customer_id: fixture.accounts.customerA.entityId,
         address: { street, number, city, province },
         manual_route_reason: 'Trayecto relevado para este domicilio por el operador de prueba'
       })
