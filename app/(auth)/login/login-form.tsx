@@ -9,7 +9,7 @@ import { loginAction as staffLoginAction } from '../equipo/login/actions'
 const initial: LoginActionState = { status: 'idle', email: '', message: '' }
 export type LoginFormViewProps = { state: LoginActionState; pending: boolean; formAction: (payload: FormData) => void; next?: string; staff?: boolean }
 export function LoginFormView({ state, pending, formAction, next = '/app', staff = false }: LoginFormViewProps) {
-  return <form action={formAction} className="auth-form" aria-busy={pending}>
+  return <form id={staff ? 'team-login' : 'customer-login'} action={formAction} className="auth-form" aria-busy={pending}>
     <input type="hidden" name="next" value={next} />
     <AuthInput label="Email" name="email" type="email" autoComplete="email" placeholder="tu@email.com" defaultValue={state.email} disabled={pending} />
     <AuthInput label="Contraseña" name="password" type="password" autoComplete="current-password" placeholder="Tu contraseña" revealable disabled={pending} />

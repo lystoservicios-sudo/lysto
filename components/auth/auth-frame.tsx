@@ -15,7 +15,7 @@ export function AuthFrame({ eyebrow, title, description, children, variant = 'cu
           </Link>
           <p>{staff ? 'Acceso del equipo' : 'Tu hogar, conectado.'}</p>
         </div>
-        <Image className="auth-room" src="/images/room-architecture.webp" alt="" width={256} height={256} priority sizes="(max-width: 600px) 200px, 240px" />
+        <Image className="auth-room" src="/images/room-architecture.webp" alt="" width={1000} height={1000} priority sizes="(min-width: 880px) min(36vw, 440px), 200px" />
       </div>
     </header>
     <main id="auth-content" className="auth-panel" tabIndex={-1}>

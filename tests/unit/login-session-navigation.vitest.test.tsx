@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   redirect: (path: string) => { throw new Error(`REDIRECT:${path}`) }
 }))
 vi.mock('../../app/(auth)/login/login-form', () => ({ LoginForm: () => <form aria-label="Ingresar" /> }))
-vi.mock('@/components/auth/customer-forms', () => ({ EmailHelpForm: () => null }))
+vi.mock('@/components/auth/customer-forms', () => ({ ConfirmationHelp: () => null }))
 import LoginPage from '../../app/(auth)/login/page'
 import StaffLoginPage from '../../app/(auth)/equipo/login/page'
 

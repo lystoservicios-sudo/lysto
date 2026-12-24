@@ -149,7 +149,7 @@
     align-items: center;
     background: linear-gradient(90deg, var(--auth-ice) 45.45%, white 45.45%);
   }
-  .auth-masthead { align-self: start; position: sticky; top: 0; height: 100dvh; display: grid; align-items: center; }
+  .auth-masthead { align-self: start; position: sticky; top: 0; height: 100dvh; display: grid; align-items: center; background: var(--auth-ice); }
   .auth-masthead-inner { width: 100%; flex-direction: column; justify-content: center; height: auto; gap: clamp(16px, 4vh, 40px); }
   .auth-brand > img { width: clamp(168px, 15vw, 222px); }
   .auth-identity { text-align: center; }

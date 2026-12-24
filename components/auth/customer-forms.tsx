@@ -7,6 +7,23 @@ import { completeProfileAction } from '@/app/(auth)/completar-perfil/actions'
 import type { CustomerField } from '@/lib/auth/customer-access'
 import { ArgentineAddressFields, type AddressFieldValue } from '@/components/location/argentine-address-fields'
 import { AuthInput, AuthNotice, initialAuthState } from './auth-fields'
+export function ConfirmationHelp({ next, expanded }: { next: string; expanded: boolean }) {
+  const initialized = useRef(expanded)
+  return (
+    <details id="reenviar-confirmacion" className="auth-resend" open={expanded} onToggle={event => {
+      if (!event.currentTarget.open || initialized.current) return
+      initialized.current = true
+      // Use only the email already typed or autofilled on this page. Never overwrite an edit.
+      const source = document.forms.namedItem('customer-login')?.elements.namedItem('email')
+      const target = event.currentTarget.querySelector<HTMLInputElement>('input[name="email"]')
+      if (source instanceof HTMLInputElement && target && !target.value) target.value = source.value.trim()
+    }}>
+      <summary>¿No recibiste el email de confirmación?</summary>
+      <EmailHelpForm mode="confirmation" next={next} />
+    </details>
+  )
+}
+
 export function EmailHelpForm({ mode, next = '/app', email = '', staff = false }: { mode: 'confirmation' | 'recovery'; next?: string; email?: string; staff?: boolean }) {
   const [attempt, setAttempt] = useState(0)
   return <EmailHelpAttempt key={attempt} mode={mode} next={next} staff={staff} email={attempt ? '' : email} onRetry={() => setAttempt(current => current + 1)} />
