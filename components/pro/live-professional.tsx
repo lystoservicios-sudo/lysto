@@ -122,10 +122,10 @@ export function LiveProfessionalDashboard({
           {hasOlderJobs && <p className="pro-muted">Resumen de los últimos {jobs.length} trabajos. Consultá la agenda para ver todas las visitas previstas.</p>}
           <ProPanel title="Organizá tu jornada">
             {awaiting.length > 0 && <ProShortcut href="/pro/trabajos?estado=closing" title="Por confirmar"
-              description={awaiting.length === 1 ? 'Un servicio espera respuesta del cliente.' : awaiting.length + ' servicios esperan respuesta del cliente.'} icon={CheckCircle2} />}
-            <ProShortcut href="/pro/agenda" title="Mi agenda" description="Fechas y reservas de los próximos 31 días." icon={CalendarDays} />
-            <ProShortcut href="/pro/solicitudes" title="Propuestas" description="Revisá las solicitudes que recibiste." icon={ClipboardList} />
-            <ProShortcut href="/pro/soporte" title="Soporte" description="Creá una consulta o revisá las respuestas." icon={LifeBuoy} />
+              description={awaiting.length === 1 ? 'Un servicio espera respuesta del cliente.' : awaiting.length + ' servicios esperan respuesta del cliente.'} icon={<CheckCircle2 size={21} />} />}
+            <ProShortcut href="/pro/agenda" title="Mi agenda" description="Fechas y reservas de los próximos 31 días." icon={<CalendarDays size={21} />} />
+            <ProShortcut href="/pro/solicitudes" title="Propuestas" description="Revisá las solicitudes que recibiste." icon={<ClipboardList size={21} />} />
+            <ProShortcut href="/pro/soporte" title="Soporte" description="Creá una consulta o revisá las respuestas." icon={<LifeBuoy size={21} />} />
           </ProPanel>
         </div>
       </div>
@@ -268,7 +268,7 @@ export function LiveProfessionalProfile({ profile, canChangePassword = false }: 
             <small>La foto es pública. No subas tu DNI ni matrícula. JPG, PNG o WebP de hasta 2 MB.</small>
           </div>
           <ProFacts items={[{ label: 'Correo electrónico', value: profile.email }, { label: 'Teléfono', value: profile.phone ?? 'No informado' }]} />
-          {canChangePassword && <ProShortcut href="/pro/seguridad" title="Cambiar contraseña" description="Administrá el acceso a tu cuenta." icon={ShieldCheck} />}
+          {canChangePassword && <ProShortcut href="/pro/seguridad" title="Cambiar contraseña" description="Administrá el acceso a tu cuenta." icon={<ShieldCheck size={21} />} />}
         </section>
         <PayoutLink professionalId={profile.id} />
       </div>
@@ -288,8 +288,8 @@ export function LiveProfessionalProfile({ profile, canChangePassword = false }: 
             { label: 'Matrícula', value: profile.license_number ?? 'No registrada' },
             { label: 'Vencimiento', value: profile.license_expires_at ? dateLabel(profile.license_expires_at.slice(0, 10)) : 'No informado' }
           ]} />
-          <ProShortcut href="/pro/onboarding" title="Ver expediente" description="Revisá los documentos enviados." icon={ClipboardList} />
-          <ProShortcut href="/pro/soporte" title="Solicitar actualización" description="Pedí ayuda si cambió o venció un dato." icon={LifeBuoy} />
+          <ProShortcut href="/pro/onboarding" title="Ver expediente" description="Revisá los documentos enviados." icon={<ClipboardList size={21} />} />
+          <ProShortcut href="/pro/soporte" title="Solicitar actualización" description="Pedí ayuda si cambió o venció un dato." icon={<LifeBuoy size={21} />} />
         </ProPanel>
       </div>
     </div>

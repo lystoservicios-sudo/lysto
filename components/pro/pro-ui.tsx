@@ -6,8 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  Search,
-  type LucideIcon
+  Search
 } from 'lucide-react'
 import { ProfessionalNavigation } from './professional-navigation'
 import { PageIntro } from '@/components/customer/page-intro'
@@ -86,18 +85,16 @@ export function ProShortcut({
   href,
   title,
   description,
-  icon: Icon
+  icon
 }: {
   href: string
   title: string
   description: string
-  icon: LucideIcon
+  icon: ReactNode
 }) {
   return (
     <Link href={href} className="pro-shortcut">
-      <span className="pro-icon">
-        <Icon size={21} aria-hidden="true" />
-      </span>
+      <span className="pro-icon" aria-hidden="true">{icon}</span>
       <span className="min-w-0 flex-1">
         <strong>{title}</strong>
         <span className="pro-muted block mt-1">{description}</span>
