@@ -20,6 +20,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 beforeEach(() => { refresh.mockReset() })
 
 describe('customer payment screens', () => {
+  it('returns to the same filter if an old page is now empty', () => {
+    render(<CustomerPaymentsList data={{ filter: 'pendientes', page: 3, pageSize: 20, total: 8, hasNext: false, hasPrevious: true, items: [] }} />)
+    expect(screen.getByRole('link', { name: 'Ver primera página' }).getAttribute('href')).toBe('/app/pagos?estado=pendientes&pagina=1')
+    expect(screen.queryByText('No tenés pagos pendientes')).toBeNull()
+  })
   it('renders connected filters, actual movements, stable detail links and bounded pagination', () => {
     render(<CustomerPaymentsList data={{ filter: 'pendientes', page: 2, pageSize: 20, total: 45, hasNext: true, hasPrevious: true,
       items: [{ id: checkoutId, jobId, checkoutId, service: 'Mantenimiento preventivo', professional: 'Walter G.', amount: 1000,

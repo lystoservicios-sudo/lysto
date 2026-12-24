@@ -5,6 +5,7 @@ import type { ProfessionalSummary, WorkflowPage } from '@/lib/professional/admin
 import { privateRequest, requestError } from '@/lib/http/private-client'
 import { professionalStatusLabels } from '@/components/pro/connected-professional-onboarding'
 import { Button, Header, Panel } from './admin-ui'
+import { matchesSearch } from './admin-model'
 
 export function ConnectedProfessionalDirectory({
   initial
@@ -17,12 +18,14 @@ export function ConnectedProfessionalDirectory({
     [query, setQuery] = useState(''),
     [statusFilter, setStatusFilter] = useState('all'),
     [sort, setSort] = useState('recent')
-  const normalized = query.trim().toLocaleLowerCase('es-AR')
   const visible = page.items.filter((person) => {
     const active = person.status === 'approved'
-    return (statusFilter === 'all' || (statusFilter === 'active' ? active : !active)) &&
-      (!normalized || `${person.firstName} ${person.lastName} ${person.email} ${person.specialtySlug ?? ''}`
-        .toLocaleLowerCase('es-AR').includes(normalized))
+    if (statusFilter === 'active' && !active) return false
+    if (statusFilter === 'inactive' && active) return false
+    if (statusFilter === 'available' && !(person.readyForNewWork ?? person.eligible)) return false
+    return matchesSearch(query, [
+      person.firstName, person.lastName, person.email, person.specialtySlug?.replaceAll('_', ' ') ?? ''
+    ])
   }).sort((a, b) => sort === 'name'
     ? `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es-AR')
     : b.createdAt.localeCompare(a.createdAt))
@@ -60,28 +63,29 @@ export function ConnectedProfessionalDirectory({
           </Button>
         }
       >
-        <p>
-          {page.total} {page.total === 1 ? 'profesional' : 'profesionales'} · {visible.length} {visible.length === 1 ? 'mostrado' : 'mostrados'}
-        </p>
-        <div className="mb-4 flex flex-wrap gap-3">
+        <div className="adm-directory-fields">
           <label className="min-w-0">Buscar profesionales
             <input className="block w-full min-w-0 rounded border p-2" type="search" value={query}
               onChange={(event) => setQuery(event.target.value)} placeholder="Nombre, correo o especialidad" />
           </label>
           <label>Estado
-            <select className="ml-2 rounded border p-2" value={statusFilter}
+            <select className="rounded border p-2" value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="all">Todos</option><option value="active">Activos</option>
               <option value="inactive">Inactivos</option>
+              <option value="available">Pueden recibir trabajos</option>
             </select>
           </label>
           <label>Ordenar
-            <select className="ml-2 rounded border p-2" value={sort}
+            <select className="rounded border p-2" value={sort}
               onChange={(event) => setSort(event.target.value)}>
               <option value="recent">Más recientes</option><option value="name">Nombre</option>
             </select>
           </label>
         </div>
+        <p className="adm-row-count" aria-live="polite">
+          {page.total} {page.total === 1 ? 'profesional' : 'profesionales'} · {visible.length} {visible.length === 1 ? 'mostrado' : 'mostrados'}
+        </p>
         {!page.items.length && <p>Todavía no hay profesionales registrados.</p>}
         {page.items.length > 0 && !visible.length && <p>No hay profesionales cargados con estos filtros.</p>}
         <div>
@@ -110,7 +114,9 @@ export function ConnectedProfessionalDirectory({
                   <td data-label="Habilitación vigente">
                     {person.source === 'invitation' ? 'Registro sin completar' : person.eligible ? 'Documentación vigente' : 'Documentación pendiente'}
                   </td>
-                  <td data-label="Trabajos nuevos">{(person.readyForNewWork ?? person.eligible) ? 'Puede recibir' : 'No puede recibir'}</td>
+                  <td data-label="Trabajos nuevos">{(person.readyForNewWork ?? person.eligible)
+                    ? <span className="adm-badge green">Puede recibir</span>
+                    : <span className="adm-badge amber">No puede recibir</span>}</td>
                   <td data-label="Expediente">
                     <Link className="adm-button adm-button-secondary" href={'/admin/profesionales/' + person.id}>
                       Ver perfil

@@ -94,6 +94,10 @@ it('shows seven focused steps and saves personal data and address with successiv
 })
 it('validates only the current group without requesting incomplete future groups', () => {
   render(<ConnectedProfessionalOnboarding initial={initial} />)
+  const current = screen.getByRole('progressbar', { name: 'Paso actual de la postulación' })
+  expect(current.getAttribute('aria-valuenow')).toBe('1')
+  expect(current.querySelector('button')).toBeNull()
+  expect(screen.getByRole('button', { name: /^Paso 1:/ }).getAttribute('aria-current')).toBe('step')
   fireEvent.click(screen.getByRole('button', { name: 'Guardar y continuar' }))
   expect(screen.getByText(/teléfono.*8 números/i)).toBeTruthy()
   expect(screen.queryByText(/Agregá al menos un horario semanal/)).toBeNull()

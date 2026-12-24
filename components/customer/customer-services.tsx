@@ -37,6 +37,7 @@ export function CustomerServices({ initialPage, initialFilter = 'all' }: {
   const [pendingFilter, setPendingFilter] = useState<CustomerServicesFilter | null>(null)
   const [busy, setBusy] = useState<'filter' | 'services' | 'quotes' | null>(null)
   const [error, setError] = useState('')
+  const [failedFilter, setFailedFilter] = useState<CustomerServicesFilter | null>(null)
   const requestVersion = useRef(0)
   const loadingMore = useRef(false)
   useEffect(() => () => { requestVersion.current += 1 }, [])
@@ -48,29 +49,34 @@ export function CustomerServices({ initialPage, initialFilter = 'all' }: {
     setPendingFilter(null)
     setBusy(null)
     setError('')
+    setFailedFilter(null)
   }, [initialPage, initialFilter])
 
   async function read(parameters: URLSearchParams) {
-    const response = await fetch(`/api/customer/services?${parameters}`, { cache: 'no-store' })
+    const response = await fetch(`/api/customer/services?${parameters}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) })
     const body = await response.json()
     if (!response.ok || !Array.isArray(body.items)) throw new Error('services_unavailable')
     return body as CustomerServicesPage
   }
 
   async function chooseFilter(next: CustomerServicesFilter, force = false) {
-    if (!force && next === filter && !pendingFilter) return
+    if (!force && next === filter && !pendingFilter && !error) return
     const version = ++requestVersion.current
     loadingMore.current = false
     setPendingFilter(next)
     setBusy('filter')
     setError('')
+    setFailedFilter(null)
     try {
       const result = await read(new URLSearchParams({ filter: next }))
       if (version !== requestVersion.current) return
       setPage(result)
       setFilter(next)
     } catch {
-      if (version === requestVersion.current) setError('No pudimos consultar estos servicios. Volvé a intentarlo.')
+      if (version === requestVersion.current) {
+        setFailedFilter(next)
+        setError(`No pudimos cargar «${filters.find(item => item.id === next)?.label}». Mantenemos la última lista disponible.`)
+      }
     } finally {
       if (version === requestVersion.current) { setPendingFilter(null); setBusy(null) }
     }
@@ -83,6 +89,7 @@ export function CustomerServices({ initialPage, initialFilter = 'all' }: {
     const version = ++requestVersion.current
     setBusy(source)
     setError('')
+    setFailedFilter(null)
     try {
       const result = await read(new URLSearchParams({
         filter, source, [source === 'services' ? 'serviceCursor' : 'quoteCursor']: cursor
@@ -107,7 +114,9 @@ export function CustomerServices({ initialPage, initialFilter = 'all' }: {
 
   const attention = page.items.find((item) => item.phase === 'attention' && item.action)
   const remaining = page.items.filter((item) => item.id !== attention?.id)
-  const active = remaining.filter((item) => !['finished', 'cancelled'].includes(item.phase))
+  const active = remaining.filter((item) => ['attention', 'in_progress'].includes(item.phase))
+  const scheduled = remaining.filter((item) => item.phase === 'scheduled')
+    .sort((a, b) => Date.parse(a.visit?.startsAt ?? '') - Date.parse(b.visit?.startsAt ?? ''))
   const finished = remaining.filter((item) => item.phase === 'finished')
   const cancelled = remaining.filter((item) => item.phase === 'cancelled')
   const hasMore = Boolean(page.nextServiceCursor || page.nextQuoteCursor)
@@ -115,20 +124,23 @@ export function CustomerServices({ initialPage, initialFilter = 'all' }: {
 
   return (
     <div className={styles.page}>
-      <header><h1 className={styles.title}>Servicios</h1><p className={styles.subtitle}>Todo lo que pediste, en un solo lugar</p></header>
+      <header><h1 className={styles.title}>Servicios</h1><p className={styles.subtitle}>Revisá tus pedidos y las visitas de tus técnicos.</p></header>
       <div className={styles.filters} role="group" aria-label="Filtrar servicios">
         {filters.map((item) => <button key={item.id} type="button" aria-pressed={(pendingFilter ?? filter) === item.id} onClick={() => void chooseFilter(item.id)}>{item.label}</button>)}
       </div>
-      {error ? <p className={styles.notice} role="alert">{error}</p> : null}
+      {error ? <div className={styles.notice} role="alert"><p>{error}</p>{failedFilter && <button type="button" className={styles.textAction} onClick={() => void chooseFilter(failedFilter, true)}>Reintentar</button>}</div> : null}
       {unavailable ? <div className={styles.notice} role="status"><Info size={18} aria-hidden /><p>No pudimos consultar toda la información de {page.unavailableSections.join(', ')}.</p><button className={styles.textAction} onClick={() => void chooseFilter(filter, true)} disabled={Boolean(busy)}>Volver a consultar</button></div> : null}
       {busy === 'filter' ? <CustomerServicesSkeleton compact /> : <>
         {attention?.action ? <section className={styles.hero} aria-label="Servicio que requiere tu atención">
           <span className={styles.pill}>Requiere tu atención</span>
           <h2>{attention.statusLabel}</h2>
           <p>{attention.title}{attention.subject && attention.subject !== attention.title ? ` · ${attention.subject}` : ''}</p>
+          {attention.quoteId && attention.amount !== null && <strong className={styles.amount}>{attention.amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })}</strong>}
+          {attention.description && <p className={styles.explanation}>{attention.description}</p>}
           <Link className={styles.heroAction} href={attention.action.href}>{attention.action.label}<ArrowRight size={20} aria-hidden /></Link>
         </section> : null}
-        <ServiceGroup title={filter === 'scheduled' ? 'Programados' : 'En curso'} items={active} />
+        <ServiceGroup title="En curso" items={active} />
+        <ServiceGroup title="Programados" items={scheduled} />
         <ServiceGroup title="Finalizados" items={finished} />
         <ServiceGroup title="Otros servicios" items={cancelled} />
         {!page.items.length ? <section className={styles.empty}>
@@ -156,7 +168,14 @@ function ServiceRow({ item }: { item: CustomerServiceSummary }) {
   const description = serviceDescription(item)
   const content = <>
     <span className={styles.rowIcon} data-phase={item.phase}><Icon size={22} aria-hidden /></span>
-    <span className={styles.rowCopy}><strong>{item.title}</strong>{item.subject && item.subject !== item.title ? <span className={styles.rowSubject}>{item.subject}</span> : null}{description ? <span className={styles.rowDescription}>{description}</span> : null}<span className={styles.rowStatus} data-phase={item.phase}>{item.statusLabel}</span></span>
+    <span className={styles.rowCopy}>
+      <strong>{item.title}</strong>
+      {item.subject && item.subject !== item.title ? <span className={styles.rowSubject}>{item.subject}</span> : null}
+      {description && <span className={item.visit ? styles.appointment : styles.rowDescription}>{description}</span>}
+      {item.visit?.professionalName && <span className={styles.rowDescription}>{item.visit.professionalName}</span>}
+      <span className={styles.rowStatus} data-phase={item.phase}>{item.statusLabel}</span>
+      {item.phase === 'attention' && item.action && <span className={styles.rowAction}>{item.action.label}</span>}
+    </span>
     {item.action ? <ChevronRight className={styles.chevron} size={20} aria-hidden /> : null}
   </>
   return item.action ? <Link className={styles.row} href={item.action.href}>{content}</Link> : <div className={styles.row}>{content}</div>

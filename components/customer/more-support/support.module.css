@@ -5,3 +5,9 @@
 .media :global(label span) { font-weight: 500; }
 .media :global(li) { border-radius: 12px; }
 .media :global(button) { border-radius: 12px; font-size: .875rem; font-weight: 600; }
+
+.timeline { margin: 0; padding: 0; list-style: none; }
+.timeline > li { align-items: flex-start; gap: 10px; }
+.timeline > li::before { content: ""; flex: 0 0 10px; height: 10px; border-radius: 50%; background: var(--more-blue); margin-top: 6px; }
+.timeline > li p { color: var(--more-ink); margin-top: 6px; }
+.media :global(button) { min-height: 44px; }

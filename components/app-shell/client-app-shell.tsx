@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { AccountIdentity } from '@/lib/auth/account-identity'
 import { ClientBottomNavigation } from './client-bottom-navigation'
@@ -30,6 +30,14 @@ function ClientAppShellContent({ children, identity, reduceMotion }: { children:
     return () => { delete document.documentElement.dataset.lystoReduceMotion }
   }, [reduced])
   const pathname = usePathname()
+  const scrollRegion = useRef<HTMLElement>(null)
+  const previousPath = useRef(pathname)
+  useEffect(() => {
+    if (previousPath.current !== pathname && !window.location.hash && scrollRegion.current) {
+      scrollRegion.current.scrollTop = 0
+    }
+    previousPath.current = pathname
+  }, [pathname])
   const focused = useClientNavigationFocused()
   const showBottomNavigation = shouldShowClientBottomNavigation(pathname) && !focused
 
@@ -37,7 +45,7 @@ function ClientAppShellContent({ children, identity, reduceMotion }: { children:
     <div data-client-app-shell data-client-focused={focused || undefined} data-client-reduce-motion={reduced || undefined} className="client-app-shell">
       <a className="lysto-skip-link" href="#main-content">Saltar al contenido</a>
       <ClientTopBar identity={identity} />
-      <main id="main-content" tabIndex={-1} className="client-app-content">
+      <main ref={scrollRegion} id="main-content" tabIndex={-1} className="client-app-content">
         <div className="mx-auto w-full max-w-5xl">{children}</div>
       </main>
       {showBottomNavigation ? <ClientBottomNavigation /> : null}

@@ -302,9 +302,15 @@ function Registration({ initial }: { initial: OnboardingContext }) {
     </header>
     {isForm && <>
       <nav aria-label="Pasos de la postulación" className={styles.progress}>
-        <div role="progressbar" aria-label="Paso actual de la postulación" aria-valuemin={1} aria-valuemax={7} aria-valuenow={step + 1} className={styles.segments}>
-          {registrationSteps.map((label, index) => <button key={label} title={label} aria-label={`Paso ${index + 1}: ${label}`} aria-current={index === step ? 'step' : undefined} data-complete={index <= step} disabled={disabled || pendingAssets || index > step || dirty || !editable || index === 6} onClick={() => navigate(index)} />)}
-        </div><p>Paso {step + 1} de 7</p>
+        <div className={styles.segments}>
+          {registrationSteps.map((label, index) => <button type="button" key={label} title={label} aria-label={`Paso ${index + 1}: ${label}`}
+            aria-current={index === step ? 'step' : undefined} data-complete={index < step}
+            disabled={disabled || pendingAssets || index >= step || dirty || !editable} onClick={() => navigate(index)}>
+            {index < step ? <Check size={18} aria-hidden="true" /> : index + 1}
+          </button>)}
+        </div>
+        <p role="progressbar" aria-label="Paso actual de la postulación" aria-valuemin={1} aria-valuemax={registrationSteps.length}
+          aria-valuenow={step + 1}>Paso {step + 1} de {registrationSteps.length}</p>
       </nav>
       <section key={step} data-direction={direction} className={styles.content}>
         <h1 ref={heading} tabIndex={-1}>{titles[step]}</h1><p className={styles.subtitle}>{subtitles[step]}</p>

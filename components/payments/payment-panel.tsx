@@ -16,11 +16,12 @@ type Checkout = {
   status: string
   live_mode: boolean
   expires_at: string
+  created_at?: string
   review_reason: string | null
   observations: Array<{
     paymentId: string
     status: string
-    providerFee: number
+    providerFee: number | null
     netReceived: number | null
     refunded: number
   }>
@@ -28,15 +29,7 @@ type Checkout = {
 const emptyCheckouts: Checkout[] = []
 const ars = (n: string | number) =>
   Number(n).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
-export function PaymentPanel({
-  jobId,
-  jobStatus,
-  serviceAmount,
-  role,
-  extras = [],
-  readOnly = false,
-  onBusyChange
-}: {
+type PanelProps = {
   jobId?: string
   jobStatus?: string
   serviceAmount?: number | null
@@ -44,7 +37,29 @@ export function PaymentPanel({
   extras?: Array<{ id: string; fault: string; amount: number; status: string }>
   readOnly?: boolean
   onBusyChange?: (busy: boolean) => void
-}) {
+}
+
+const pageSize = 6
+const paymentDate = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'medium', timeStyle: 'short', hour12: false, timeZone: 'America/Argentina/Buenos_Aires'
+})
+function visibleStatus(row: Checkout) {
+  return row.status === 'ready' && Date.parse(row.expires_at) <= Date.now() ? 'expired' : row.status
+}
+
+export function PaymentPanel(props: PanelProps) {
+  return <PaymentList key={JSON.stringify([props.jobId, props.role])} {...props} />
+}
+
+function PaymentList({
+  jobId,
+  jobStatus,
+  serviceAmount,
+  role,
+  extras = [],
+  readOnly = false,
+  onBusyChange
+}: PanelProps) {
   const [snapshot, setSnapshot] = useState<{
     jobId?: string; revision: number; rows: Checkout[]; role?: string; failed?: boolean
   } | null>(null),
@@ -54,6 +69,11 @@ export function PaymentPanel({
   const current = snapshot?.revision === revision && snapshot.jobId === jobId ? snapshot : null
   const rows = current?.rows ?? emptyCheckouts
   const actor = current?.role ?? role
+  const [status, setStatus] = useState('')
+  const [limit, setLimit] = useState(pageSize)
+  const statuses = Array.from(new Set(rows.map(visibleStatus)))
+  const filtered = !status ? rows : rows.filter(row => visibleStatus(row) === status)
+  const visible = jobId ? rows : filtered.slice(0, limit)
   const checkedReturn = useRef(false)
   const [closing, setClosing] = useState<Checkout | null>(null)
   useEffect(() => { onBusyChange?.(busy) }, [busy, onBusyChange])
@@ -66,7 +86,7 @@ export function PaymentPanel({
       .then(async (r) => {
         const b = await paymentResponse(r)
         if (active) {
-          if (!Array.isArray(b?.checkouts) || (jobId && b.checkouts.some((row: Checkout) => row.job_id !== jobId))) {
+          if ((role && b?.role !== role) || !Array.isArray(b?.checkouts) || (jobId && b.checkouts.some((row: Checkout) => row.job_id !== jobId))) {
             throw new Error('No pudimos verificar los pagos del servicio.')
           }
           setSnapshot({ jobId, revision, role: b.role, rows: b.checkouts })
@@ -76,13 +96,13 @@ export function PaymentPanel({
       .catch((e) => {
         if (active) {
           setSnapshot({ jobId, revision, rows: [], failed: true })
-          setMessage(e.message)
+          setMessage(e instanceof TypeError || e instanceof DOMException ? 'No pudimos consultar los pagos. Revisá tu conexión y volvé a intentar.' : e.message)
         }
       })
     return () => {
       active = false
     }
-  }, [jobId, revision])
+  }, [jobId, role, revision])
   useEffect(() => {
     if (checkedReturn.current || !jobId || rows.length === 0) return
     const url = new URL(window.location.href)
@@ -120,10 +140,13 @@ export function PaymentPanel({
         body: JSON.stringify({ jobId, extraId })
       })
       const b = await paymentResponse(r)
-      if (b.initPoint) window.location.assign(b.initPoint)
-      else {
+      if (b?.status === 'ready' && b.initPoint) window.location.assign(b.initPoint)
+      else if (b?.status === 'approved') {
         setRevision((n) => n + 1)
         setMessage('El pago ya está registrado.')
+      } else {
+        setSnapshot({ jobId, revision, rows: [], failed: true })
+        setMessage('No pudimos confirmar el estado del pago. Volvé a consultarlo antes de intentar pagar.')
       }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'No se pudo preparar el pago.')
@@ -180,14 +203,15 @@ export function PaymentPanel({
       .map((e) => ({ id: e.id, label: `Adicional: ${e.fault}` }))
   ]
   return (
-    <Card className="space-y-5 p-5">
+    <Card className="lysto-payments space-y-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">Pagos con Mercado Pago</h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Se cobra el total acordado, sin agregar otro porcentaje al pagar. La
-            confirmación se verifica con Mercado Pago; volver a esta página no significa que el pago
-            esté aprobado.
+            {actor === 'customer'
+              ? 'Pagás el total acordado. Esperá la confirmación de Mercado Pago antes de volver a pagar.'
+              : jobId ? 'Consultá el estado del servicio y sus adicionales.'
+              : 'Revisá los movimientos más recientes y consultá su estado en Mercado Pago.'}
           </p>
         </div>
         {actor === 'professional' ? (
@@ -247,17 +271,34 @@ export function PaymentPanel({
       {current && !current.failed && !rows.length && !message ? (
         <p className="text-sm text-slate-500">Todavía no hay pagos registrados.</p>
       ) : null}
-      {rows.map((c) => (
+      {!jobId && current && !current.failed && (rows.length > pageSize || status) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="grid gap-1 text-sm font-semibold">
+            Filtrar por estado
+            <select className="lysto-control min-h-11 rounded-xl border px-3" value={status}
+              onChange={event => { setStatus(event.target.value); setLimit(pageSize) }}>
+              <option value="">Todos los estados</option>
+              {Array.from(new Set([...statuses, ...(status ? [status] : [])])).map(value =>
+                <option key={value} value={value}>{paymentStatusLabels[value] ?? 'A verificar'}</option>)}
+            </select>
+          </label>
+          <p role="status" className="text-sm text-slate-600">{visible.length} de {filtered.length} movimientos</p>
+        </div>
+      ) : null}
+      {visible.map((c) => (
         <article key={c.id} className="space-y-3 border-t border-slate-200 pt-4">
           <div className="flex flex-wrap justify-between gap-2">
             <h3 className="font-bold">
               {c.extra_id ? Number(c.marketplace_fee) === 0 ? 'Adicional sin comisión Lysto' : 'Cobro adicional' : 'Servicio inicial'} · {ars(c.amount)}
             </h3>
-            <span className="text-sm font-bold">
-              {paymentStatusLabels[c.status === 'ready' && Date.parse(c.expires_at) <= Date.now() ? 'expired' : c.status] ?? c.status}
+            <span className="lysto-summary-state" data-state={visibleStatus(c)}>
+              {paymentStatusLabels[visibleStatus(c)] ?? 'Estado a verificar'}
               {!c.live_mode ? ' · Prueba' : ''}
             </span>
           </div>
+          {c.created_at && Number.isFinite(Date.parse(c.created_at)) && (
+            <time dateTime={c.created_at} className="block text-sm text-slate-600">{paymentDate.format(new Date(c.created_at))}</time>
+          )}
           {actor !== 'customer' ? (
             <dl className="grid gap-2 text-sm sm:grid-cols-2">
               <div>
@@ -271,11 +312,11 @@ export function PaymentPanel({
           {c.observations.map((p) => (
             <div key={p.paymentId} className="rounded-xl bg-slate-50 p-3 text-sm">
               <p>
-                Pago {p.paymentId} · {paymentStatusLabels[p.status] ?? p.status}
+                Pago {p.paymentId} · {paymentStatusLabels[p.status] ?? 'Estado a verificar'}
               </p>
               {actor !== 'customer' ? (
                 <p>
-                  Cargos informados por Mercado Pago: {ars(p.providerFee)} · Neto informado:{' '}
+                  Cargos informados por Mercado Pago: {p.providerFee == null ? 'Sin informar' : ars(p.providerFee)} · Neto informado:{' '}
                   {p.netReceived === null ? 'Pendiente' : ars(p.netReceived)}
                 </p>
               ) : null}
@@ -285,7 +326,7 @@ export function PaymentPanel({
           {c.status === 'review' ? (
             <p className="text-sm text-amber-900">
               Hay una diferencia que debe revisar el equipo. No vuelvas a pagar.
-              {actor === 'admin' ? ` Motivo: ${c.review_reason}` : ''}
+              {actor === 'admin' && c.review_reason ? ` Motivo: ${c.review_reason}` : ''}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -320,6 +361,11 @@ export function PaymentPanel({
           </div>
         </article>
       ))}
+      {!jobId && filtered.length > limit && (
+        <Button className="w-full" variant="secondary" onClick={() => setLimit(value => value + pageSize)}>
+          Ver más movimientos
+        </Button>
+      )}
       <Dialog open={Boolean(closing)} onOpenChange={open => { if (!open && !busy) setClosing(null) }} title="Cerrar enlace de pago">
         {closing ? <div className="space-y-3">
           <p>Servicio #{closing.job_id.slice(0, 8)} · Importe {ars(closing.amount)}</p>

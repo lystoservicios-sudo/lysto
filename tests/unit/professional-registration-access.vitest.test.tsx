@@ -15,6 +15,7 @@ it('uses the provisioned account and provisional password as the default invitat
   mocks.login.mockResolvedValue({ status: 'error', email: 'tecnico@example.test', message: 'No pudimos validar la invitación. Revisá el correo recibido o pedí ayuda a Lysto.' })
   render(<InvitationEntry token={token} />)
   expect(screen.getByRole('heading', { name: 'Ingresá para comenzar' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Olvidé mi contraseña' }).getAttribute('href')).toBe('/recuperar?equipo=1')
   expect(screen.queryByRole('heading', { name: 'Creá tu contraseña' })).toBeNull()
   const email = screen.getByLabelText('Correo electrónico') as HTMLInputElement
   const password = screen.getByLabelText('Contraseña provisoria o actual') as HTMLInputElement

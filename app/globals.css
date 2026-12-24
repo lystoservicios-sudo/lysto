@@ -1,4 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+}
 
 @tailwind base;
 @tailwind components;
@@ -7,13 +13,17 @@
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
-  --lysto-canvas: #f8fafc;
+  --lysto-canvas: #f4f7fc;
   --lysto-panel: #ffffff;
-  --lysto-ink: #0f172a;
-  --lysto-muted: #64748b;
-  --lysto-line: #e2e8f0;
-  --lysto-active: #2563eb;
-  --lysto-active-soft: #eff6ff;
+  --lysto-ink: #102443;
+  --lysto-muted: #52657d;
+  --lysto-line: #dce5f0;
+  --lysto-active: #075bea;
+  --lysto-active-soft: #eaf2ff;
+  --lysto-positive: #08765f;
+  --lysto-control: #f8fafd;
+  --lysto-control-edge: #bfcfe1;
+  --lysto-lift: 0 4px 16px -8px rgb(16 36 67 / 12%);
 }
 
 * {
@@ -57,6 +67,7 @@ select {
 .client-app-shell {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "masthead" "screen" "navigation";
   min-height: 100dvh;
   height: 100dvh;
   overflow: hidden;
@@ -65,11 +76,13 @@ select {
 }
 
 .client-app-content {
+  grid-area: screen;
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: 1.25rem 1rem 2rem;
+  scroll-padding-block: 1rem 2rem;
+  padding: 1.25rem max(1rem, env(safe-area-inset-right)) 1.5rem max(1rem, env(safe-area-inset-left));
 }
 
 .lysto-skip-link {

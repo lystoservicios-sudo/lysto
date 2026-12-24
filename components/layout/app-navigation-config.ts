@@ -10,23 +10,27 @@ export const appNavigation = {
     { label: 'Pagos', href: '/app/pagos', icon: 'payments' }
   ],
   Profesional: [
-    { label: 'Panel', href: '/pro/dashboard', icon: 'dashboard' },
-    { label: 'Solicitudes', href: '/pro/solicitudes', icon: 'requests' },
-    { label: 'Propuestas', href: '/pro/presupuestos', icon: 'requests' },
+    { label: 'Inicio', href: '/pro/dashboard', icon: 'dashboard' },
     { label: 'Trabajos', href: '/pro/trabajos', icon: 'work' },
     { label: 'Agenda', href: '/pro/agenda', icon: 'calendar' },
+    { label: 'Propuestas', href: '/pro/solicitudes', icon: 'requests' },
+    { label: 'Cobros', href: '/pro/pagos', icon: 'payments' },
+    { label: 'Cuenta de cobro', href: '/pro/mercadopago', icon: 'wallet' },
+    { label: 'Mi perfil', href: '/pro/perfil', icon: 'professionals' },
+    { label: 'Seguridad', href: '/pro/seguridad', icon: 'security' },
     { label: 'Capacitación', href: '/pro/capacitacion', icon: 'training' },
-    { label: 'Soporte', href: '/pro/soporte', icon: 'support' },
-    { label: 'Pagos', href: '/pro/pagos', icon: 'payments' },
-    { label: 'Mi perfil', href: '/pro/perfil', icon: 'professionals' }
+    { label: 'Ayuda', href: '/pro/soporte', icon: 'support' },
+    { label: 'Más', href: '/pro/mas', icon: 'more' }
   ],
   Admin: [
-    { label: 'Dashboard', href: '/admin/dashboard', icon: 'dashboard' },
+    { label: 'Operaciones', href: '/admin/dashboard', icon: 'dashboard' },
     { label: 'Solicitudes', href: '/admin/solicitudes', icon: 'requests' },
     { label: 'Trabajos', href: '/admin/trabajos', icon: 'work' },
+    { label: 'Clientes', href: '/admin/clientes', icon: 'client' },
     { label: 'Profesionales', href: '/admin/profesionales', icon: 'professionals' },
     { label: 'Pagos', href: '/admin/pagos', icon: 'payments' },
-    { label: 'Matching', href: '/admin/matching', icon: 'matching' },
+    { label: 'Asignaciones', href: '/admin/matching', icon: 'matching' },
+    { label: 'Reclamos', href: '/admin/reclamos', icon: 'support' },
     { label: 'Calidad', href: '/admin/calidad', icon: 'quality' },
     { label: 'Reportes', href: '/admin/reportes', icon: 'reports' }
   ]

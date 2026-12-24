@@ -1,0 +1,257 @@
+/* Shared workspace surfaces. Public pages keep their own layout and type. */
+:where(.client-app-shell, [data-app-shell-content], .lysto-shell-drawer, .lysto-dialog-frame, .auth-customer, .lysto-document) {
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.client-app-shell, [data-app-shell-content], .lysto-shell-drawer, .lysto-dialog, .lysto-document) :where(a, button, summary, input, select, textarea) {
+  touch-action: manipulation;
+  scroll-margin-block: 5rem;
+}
+:where(.client-app-shell, [data-app-shell-content], .lysto-shell-drawer, .lysto-dialog, .lysto-document) :is(a, button, summary, [tabindex]):focus-visible {
+  outline: 3px solid #3273e9;
+  outline-offset: 3px;
+}
+:where(.client-app-shell, [data-app-shell-content], .lysto-dialog, .lysto-document) :where(p, dd, h1, h2, h3, button, label, a) {
+  overflow-wrap: anywhere;
+}
+:where(.client-app-shell, [data-app-shell-content], .lysto-dialog) :where(button, label, select, input, textarea, fieldset) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.lysto-control { background: var(--lysto-control); border-color: var(--lysto-control-edge); color: var(--lysto-ink); }
+.lysto-control:focus { background: white; border-color: var(--lysto-active); }
+.lysto-action { line-height: 1.4; min-width: 0; white-space: normal; }
+:where([data-app-shell-content], .client-app-shell, .lysto-dialog, .lysto-document) .lysto-action.bg-lysto-blue {
+  background: var(--lysto-active);
+  color: white;
+  box-shadow: 0 4px 14px -8px #075bea80;
+}
+:where([data-app-shell-content], .client-app-shell, .lysto-dialog, .lysto-document) .lysto-action.bg-lysto-blue:hover:not(:disabled) { background: #044cc6; }
+.lysto-action:not(:disabled):active { filter: brightness(.94); }
+.lysto-panel { min-width: 0; border-color: var(--lysto-line); box-shadow: var(--lysto-lift); }
+.lysto-dialog { overscroll-behavior: contain; }
+@media (max-width: 767px) {
+  :where(.client-app-shell, [data-app-shell-content], .lysto-dialog, .auth-customer) :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=file]), textarea, select) {
+    font-size: max(16px, 1rem) !important;
+  }
+  .lysto-dialog-frame { align-items: end; padding: 12px 0 0; }
+  .lysto-dialog-frame .lysto-dialog {
+    border-radius: 24px 24px 0 0;
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+  }
+}
+
+/* The navigation occupies a real grid track on phones, outside the scrollable service. */
+.client-masthead {
+  grid-area: masthead;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: max(18px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  min-height: calc(60px + env(safe-area-inset-top));
+  background: var(--lysto-panel);
+  border-bottom: 1px solid var(--lysto-line);
+}
+.client-masthead > div > a { color: var(--lysto-muted); }
+.client-masthead a:hover { color: var(--lysto-active); }
+.client-masthead [aria-label="Abrir Cuenta"] > span {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d5e4fc;
+  color: #124fae;
+  background: var(--lysto-active-soft);
+}
+.client-navigation {
+  grid-area: navigation;
+  padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  border-top: 1px solid var(--lysto-line);
+  background: var(--lysto-panel);
+  box-shadow: 0 -8px 24px -18px #12315c30;
+}
+.client-navigation-items {
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  max-width: 560px;
+}
+.client-destination {
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 14px;
+  font-size: clamp(.6875rem, 3.05vw, .78rem);
+  line-height: 1.35;
+  font-weight: 550;
+  color: var(--lysto-muted);
+  transition: background-color .16s, color .16s;
+}
+.client-destination-icon {
+  width: 46px;
+  height: 30px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+}
+.client-destination[aria-current], .client-destination[data-primary] { color: #0754d5; font-weight: 700; }
+.client-destination[aria-current] .client-destination-icon { background: var(--lysto-active-soft); }
+.client-destination[data-primary] .client-destination-icon {
+  width: 44px;
+  height: 40px;
+  margin-top: -8px;
+  border-radius: 15px;
+  color: white;
+  background: var(--lysto-active);
+  box-shadow: 0 4px 10px -4px #075bea66;
+}
+.client-destination:active { background: var(--lysto-active-soft); }
+@media (hover:hover) { .client-destination:hover { background: var(--lysto-active-soft); color: #064dc0; } }
+@media (min-width: 900px) {
+  .client-app-shell {
+    grid-template-areas: "masthead" "screen";
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .client-masthead { min-height: calc(76px + env(safe-area-inset-top)); padding-inline: max(24px, (100vw - 1160px) / 2); }
+  .client-masthead > a img { width: 124px; }
+  .client-navigation {
+    grid-area: masthead;
+    align-self: center;
+    justify-self: center;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: env(safe-area-inset-top) 0 0;
+  }
+  .client-navigation-items { max-width: none; display: flex; gap: 5px; }
+  .client-destination { min-height: 44px; flex-direction: row; gap: 7px; padding: 8px 14px; font-size: .875rem; border-radius: 12px; }
+  .client-destination[aria-current] { background: var(--lysto-active-soft); }
+  .client-destination[data-primary] { order: 1; color: white; background: var(--lysto-active); padding-inline: 18px; margin-left: 6px; }
+  .client-destination[data-primary]:hover { background: #034fc9; }
+  .client-destination .client-destination-icon, .client-destination[data-primary] .client-destination-icon {
+    background: transparent; width: 20px; height: 20px; box-shadow: none; margin: 0;
+  }
+  .client-destination-icon svg { width: 20px; height: 20px; }
+}
+
+/* Technical and operations workspaces */
+.lysto-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--lysto-panel);
+  border-bottom: 1px solid var(--lysto-line);
+  padding: env(safe-area-inset-top) 24px 0;
+  min-height: calc(64px + env(safe-area-inset-top));
+}
+.lysto-topbar p:first-child { letter-spacing: -.02em; color: var(--lysto-ink); }
+.lysto-topbar p + p { color: var(--lysto-muted); margin-top: 1px; }
+.lysto-work-mark { display: none; }
+.lysto-logout-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: .84rem;
+  color: var(--lysto-muted);
+}
+.lysto-logout-button:hover { background: #fff1ef; color: #ad3226; }
+.lysto-logout [role=alert] { position: absolute; top: 100%; right: 12px; background: white; padding: 12px; max-width: min(340px, 90vw); border: 1px solid var(--lysto-line); border-radius: 12px; }
+.lysto-shell-sidebar { height: 100dvh; border-color: var(--lysto-line); }
+.lysto-shell-sidebar[data-state=collapsed] { width: 4.5rem; }
+.lysto-shell-sidebar[data-state=expanded] > div:first-child { justify-content: flex-start; padding-inline: 24px; }
+.lysto-shell-sidebar > div a span, .lysto-shell-drawer > div:first-child a span { display: none; }
+.lysto-side-links { scrollbar-width: thin; overscroll-behavior: contain; padding-block: 20px; }
+.lysto-side-links > p:not(.sr-only), .lysto-section-label {
+  display: block;
+  padding: 0 12px 10px;
+  color: var(--lysto-muted);
+  font-weight: 650;
+  font-size: .75rem;
+}
+.lysto-section-label { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--lysto-line); }
+.lysto-side-links a { font-weight: 550; color: #435a76; min-height: 46px; }
+.lysto-side-links a[data-active=true] { color: #074fca; background: var(--lysto-active-soft); font-weight: 700; }
+.lysto-side-links a[data-active=true] svg { stroke-width: 2.25px; }
+.lysto-shell-drawer { border-radius: 0 22px 22px 0; }
+@media (max-width:767px) {
+  .lysto-topbar { gap: 9px; padding-inline: 8px 12px; min-height: calc(60px + env(safe-area-inset-top)); }
+  .lysto-work-mark { display: block; width: 28px; height: 28px; }
+  .lysto-logout-button { padding-inline: 8px; font-size: .78rem; gap: 6px; }
+  .lysto-logout-button svg { width: 16px; }
+  .lysto-topbar p:first-child { font-size: .8125rem; }
+  .lysto-topbar p + p { font-size: .75rem; }
+  [data-app-shell-content] #main-content { padding-top: 18px; padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right)); }
+}
+@media (max-width:374px) {
+  .lysto-work-mark, .lysto-logout-button svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-destination, .lysto-action { transition: none; }
+}
+
+/* Payment activity, job details and receipts share the same status vocabulary. */
+.lysto-finance > nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.lysto-finance > section { scroll-margin-top: calc(88px + env(safe-area-inset-top)); }
+.lysto-finance > nav a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+  background: #fff; border: 1px solid var(--lysto-line); border-radius: 12px;
+  font-weight: 630; font-size: .875rem; color: #114fbd;
+}
+.lysto-finance > nav a:hover { background: var(--lysto-active-soft); }
+:is(.lysto-quote, .lysto-finance) h1 { color: var(--lysto-ink); font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.035em; line-height: 1.2; }
+:is(.lysto-quote, .lysto-finance, .lysto-payments) h2 { color: var(--lysto-ink); letter-spacing: -.025em; }
+.lysto-quote > .lysto-panel:first-of-type { background: linear-gradient(115deg, #fff 20%, #f0f6ff); }
+.lysto-payments article h3 { font-size: 1.05rem; letter-spacing: -.02em; color: var(--lysto-ink); }
+.lysto-payments article dl { color: var(--lysto-muted); line-height: 1.6; }
+.lysto-payments article dl strong { color: var(--lysto-ink); }
+.lysto-summary-state {
+  display: inline-flex; align-items: center; align-self: start;
+  padding: 5px 10px; border-radius: 10px; font-size: .8125rem; font-weight: 660;
+  line-height: 1.45; background: var(--lysto-active-soft); color: #144eb4;
+}
+.lysto-summary-state[data-state=approved] { background: #e5f8f0; color: #056250; }
+.lysto-summary-state:is([data-state=review],[data-state=expired],[data-state=rejected],[data-state=charged_back]) { background: #fff3db; color: #864510; }
+.lysto-document {
+  background: var(--lysto-canvas); color: var(--lysto-ink);
+  overflow-wrap: anywhere; padding-block: calc(16px + env(safe-area-inset-top)) calc(28px + env(safe-area-inset-bottom));
+}
+.lysto-document section { border-color: var(--lysto-line); box-shadow: var(--lysto-lift); }
+.lysto-document h1 { letter-spacing: -.036em; font-size: clamp(1.5rem, 5vw, 1.875rem); }
+.lysto-document .lysto-payment-total { font-size: clamp(1.5rem, 7vw, 2.25rem); }
+@media (max-width: 599px) {
+  .lysto-document > div > section { margin-top: 14px; border-radius: 20px; }
+  .lysto-document .lysto-payment-result > div:first-child, .lysto-document .lysto-payment-result > div:last-child { padding: 20px 16px; }
+  .lysto-document .lysto-payment-result > div.border-y { margin-inline: 16px; padding-block: 18px; }
+  .lysto-document .lysto-payment-result dl { margin-top: 18px; }
+  .lysto-finance .lysto-panel, .lysto-quote .lysto-panel, .lysto-panel.lysto-payments { padding: 16px; }
+  .lysto-finance > nav a { flex: 1 0 auto; justify-content: center; padding-inline: 10px; }
+  :is(.lysto-payments, .lysto-finance) .lysto-action { max-width: 100%; flex-grow: 1; }
+}
+@media print {
+  .lysto-document { background: white; padding: 0; min-height: auto; }
+  .lysto-document :is(.lysto-panel, section) { box-shadow: none; border: 0; padding: 0; }
+  .lysto-document dt { break-after: avoid; }
+  .lysto-document :is(button, .lysto-action) { display: none; }
+}
+
+.lysto-offers h3 svg { flex-shrink: 0; color: var(--lysto-active); }
+.lysto-offers :is(select,input,textarea) { min-height: 46px; background: var(--lysto-control); border-color: var(--lysto-control-edge); }
+.lysto-offers textarea { min-height: 88px; }
+@media (max-width: 599px) {
+  .lysto-offers .lysto-panel { padding: 16px; }
+  .lysto-offers .lysto-panel :is(input,select,.lysto-action) { width: 100%; }
+}

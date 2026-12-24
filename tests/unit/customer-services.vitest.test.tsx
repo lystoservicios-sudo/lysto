@@ -33,6 +33,24 @@ const response = (data: CustomerServicesPage) => ({ ok: true, json: async () => 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('approved customer Services screen', () => {
+  it('separates scheduled visits from other decisions and names the person on the visit', () => {
+    render(<CustomerServices initialPage={page([quote, scheduled, pending, finished])} />)
+    expect(screen.getByRole('region', { name: 'Programados' }).textContent).toContain('Martín C.')
+    expect(screen.getByRole('region', { name: 'Servicio que requiere tu atención' }).textContent).toContain('85.000')
+    expect(screen.getByText('Revisar y confirmar')).toBeTruthy()
+  })
+
+  it('retries the requested filter after a network failure and keeps the previous list until it succeeds', async () => {
+    const fetcher = vi.fn().mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(response(page([finished])))
+    vi.stubGlobal('fetch', fetcher)
+    render(<CustomerServices initialPage={page([scheduled])} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizados' }))
+    await screen.findByRole('alert')
+    expect(screen.getByText(scheduled.title)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await screen.findByText(finished.title)
+    expect(fetcher.mock.calls[1][0]).toContain('filter=finished')
+  })
   it('shows one primary decision and keeps every other pending action accessible', () => {
     render(<CustomerServices initialPage={page([quote, scheduled, pending, finished])} />)
     expect(screen.getByRole('heading', { name: 'Servicios', level: 1 })).toBeTruthy()

@@ -37,10 +37,10 @@ export default async function PaymentResultPage({ params, searchParams }: {
     } catch { /* The client retries a transient read without blocking the return. */ }
   }
   return (
-    <main className="min-h-dvh bg-slate-50 px-4 py-8 sm:py-12">
+    <main className="lysto-document min-h-dvh px-4 py-5 sm:py-10">
       <div className="mx-auto max-w-xl">
         <Link href="/" className="inline-flex min-h-11 items-center" aria-label="Lysto, página principal">
-          <Image src="/images/brand/lysto-logo.svg" alt="" width={1360} height={310} className="h-auto w-36" />
+          <Image src="/images/brand/lysto-logo.svg" alt="" width={1360} height={310} className="h-auto w-28" />
         </Link>
         {z.string().uuid().safeParse(checkoutId).success ? <PaymentReturn key={checkoutId} checkoutId={checkoutId} returnToken={returnToken} initialResult={initialResult} /> : (
           <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-6">
@@ -49,7 +49,7 @@ export default async function PaymentResultPage({ params, searchParams }: {
             <ButtonLink href="/app/pagos">Ver mis pagos</ButtonLink>
           </section>
         )}
-        <p className="mt-6 text-center text-sm text-slate-500">¿Necesitás ayuda? <Link className="font-semibold text-lysto-blue underline underline-offset-4" href="/contacto">Contactá a Lysto</Link></p>
+        <p className="mt-6 text-center text-sm text-slate-500">¿Necesitás ayuda? <Link className="inline-flex min-h-11 items-center font-semibold text-lysto-blue underline underline-offset-4" href="/contacto">Contactá a Lysto</Link></p>
       </div>
     </main>
   )

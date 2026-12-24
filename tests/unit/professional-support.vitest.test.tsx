@@ -71,6 +71,8 @@ it('shows the public request and lets a technician reply to that exact case and 
   vi.stubGlobal('fetch', fetcher)
   render(<ConnectedProfessionalSupport jobs={[job]} />)
   await screen.findByText('¿Qué horario podés ofrecer?')
+  expect(screen.getByRole('link', { name: /consulta para responder/ }).getAttribute('href')).toBe('#consultas')
+  expect(document.getElementById('consultas')?.textContent).toContain('¿Qué horario podés ofrecer?')
   fireEvent.change(screen.getByLabelText('Tu respuesta'), { target: { value: 'Puedo ir a las 16.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Enviar respuesta' }))
   await screen.findByText('Respuesta enviada.')

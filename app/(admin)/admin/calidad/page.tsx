@@ -3,5 +3,5 @@ import { requirePageSession } from '@/lib/auth/session'
 
 export default async function Page() {
   const session = await requirePageSession('admin')
-  return <ConnectedSupportCases canDecideWarranty={session.permissions.some(p => p === 'owner' || p === 'quality')} />
+  return <ConnectedSupportCases quality canDecideWarranty={session.permissions.some(p => p === 'owner' || p === 'quality')} />
 }

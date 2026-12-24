@@ -1,10 +1,9 @@
 import { PaymentPanel } from '@/components/payments/payment-panel'
-import { ButtonLink } from '@/components/ui/button'
+import { ProPage } from '@/components/pro/pro-ui'
 export default function Page() {
   return (
-    <div className="space-y-5">
-      <ButtonLink href="/pro/pagos/mercadopago">Cuenta de cobro</ButtonLink>
+    <ProPage title="Mis cobros" description="Revisá el estado y los importes de cada servicio.">
       <PaymentPanel role="professional" />
-    </div>
+    </ProPage>
   )
 }

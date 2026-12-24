@@ -1,99 +1,66 @@
-import { CalendarDays, Clock3 } from 'lucide-react'
+import Link from 'next/link'
+import { CalendarDays, ChevronRight, Clock3 } from 'lucide-react'
 import { requirePageSession } from '@/lib/auth/session'
 import { getScheduleAvailability } from '@/lib/scheduling/service'
 import { ButtonLink } from '@/components/ui/button'
-import { EmptyState } from '@/components/customer/states'
 import { ProPage, ProPanel } from '@/components/pro/pro-ui'
-
-function buenosAiresDate(value = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(value)
-}
+import { professionalToday, dayLabel } from '@/components/pro/professional-day'
 
 function addUtcDays(value: string, days: number) {
-  const date = new Date(`${value}T00:00:00Z`)
+  const date = new Date(value + 'T00:00:00Z')
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
 
-function visitLabel(value: string) {
-  return new Intl.DateTimeFormat('es-AR', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit'
-  }).format(new Date(value))
-}
-
 export default async function ProfessionalAgendaPage() {
   const session = await requirePageSession('professional')
-  const from = buenosAiresDate()
+  const from = professionalToday()
   const schedule = await getScheduleAvailability(session, {
-    professionalId: session.professionalId,
-    from,
-    to: addUtcDays(from, 31)
+    professionalId: session.professionalId, from, to: addUtcDays(from, 31)
   })
+  const clock = new Intl.DateTimeFormat('es-AR', { timeZone: schedule.timezone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
+  const expiry = new Intl.DateTimeFormat('es-AR', { timeZone: schedule.timezone, dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })
+  const visits = schedule.reservations
+    .filter(visit => visit.state === 'confirmed' || !visit.holdExpiresAt || Date.parse(visit.holdExpiresAt) > Date.now())
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+  const days = [...new Set(visits.map(visit => visit.localDate))]
   return (
-    <ProPage
-      title="Tu agenda"
-      description="Visitas confirmadas y reservas temporales de los próximos 31 días."
-    >
+    <ProPage title="Tu agenda" description="Próximos 31 días en el horario de Buenos Aires.">
       <div className="pro-two-col">
         <div className="pro-stack">
-          {schedule.reservations.map((visit) => (
-            <article className="pro-request" key={visit.id}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="font-bold capitalize">{visitLabel(visit.startsAt)}</p>
-                  <p className="pro-muted mt-2">
-                    <Clock3 size={16} className="mr-2 inline" aria-hidden="true" />
-                    Hasta{' '}
-                    {new Intl.DateTimeFormat('es-AR', {
-                      timeZone: schedule.timezone,
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    }).format(new Date(visit.endsAt))}
-                  </p>
-                  <p className="pro-muted mt-1">
-                    {visit.state === 'confirmed'
-                      ? 'Visita confirmada'
-                      : `Reserva temporal hasta ${visitLabel(visit.holdExpiresAt!)}`}
-                  </p>
-                </div>
-                <CalendarDays size={22} aria-hidden="true" />
-              </div>
-              <ButtonLink
-                className="mt-4"
-                variant="secondary"
-                href={`/pro/trabajos/${visit.jobId}`}
-              >
-                Ver trabajo
-              </ButtonLink>
-            </article>
+          {days.map(day => (
+            <section className="pro-panel pro-day" key={day}>
+              <h2 className="pro-day-label"><CalendarDays size={19} aria-hidden="true" />
+                {day === from ? 'Hoy · ' : day === addUtcDays(from, 1) ? 'Mañana · ' : ''}{dayLabel(day)}
+              </h2>
+              {visits.filter(visit => visit.localDate === day).map(visit => (
+                <Link className="pro-time-slot" key={visit.id} href={'/pro/trabajos/' + visit.jobId}>
+                  <span>
+                    <strong><Clock3 size={17} aria-hidden="true" />
+                      {clock.format(new Date(visit.startsAt))} a {clock.format(new Date(visit.endsAt))}
+                    </strong>
+                    <span className="pro-status" data-tone={visit.state === 'confirmed' ? 'positive' : 'waiting'}>
+                      {visit.state === 'confirmed' ? 'Visita confirmada' : 'Reserva temporal'}
+                    </span>
+                    {visit.state === 'hold' && visit.holdExpiresAt &&
+                      <small>Vence el {expiry.format(new Date(visit.holdExpiresAt))}</small>}
+                  </span>
+                  <span className="pro-time-action">Ver trabajo <ChevronRight size={18} aria-hidden="true" /></span>
+                </Link>
+              ))}
+            </section>
           ))}
-          {!schedule.reservations.length && (
-            <EmptyState
-              title="Tu agenda está libre"
-              description="No tenés visitas confirmadas ni reservas activas para los próximos 31 días."
-              action={<ButtonLink href="/pro/solicitudes">Ver solicitudes</ButtonLink>}
-            />
-          )}
+          {!visits.length && <div className="pro-empty-day">
+            <CalendarDays size={28} aria-hidden="true" />
+            <h2>Tu agenda está libre</h2>
+            <p className="pro-muted">No tenés visitas confirmadas ni reservas activas para los próximos 31 días.</p>
+            <ButtonLink href="/pro/solicitudes">Ver solicitudes</ButtonLink>
+          </div>}
         </div>
-        <ProPanel title="Cómo se confirma una visita">
-          <p className="pro-muted">
-            La fecha que prefiere el cliente es una referencia. La visita aparece acá cuando Lysto
-            verificó tu disponibilidad y reservó la capacidad.
-          </p>
-          <p className="pro-muted mt-4">
-            Para cambiar una visita, abrí el trabajo y proponé una fecha. La agenda se actualiza
-            cuando ambas partes la aprueban.
-          </p>
+        <ProPanel title="Antes de salir">
+          <p className="pro-muted">Una reserva temporal bloquea el horario mientras el cliente completa el pago. Esperá la confirmación antes de viajar.</p>
+          <p className="pro-muted mt-3">En el detalle del trabajo podés revisar el domicilio, las indicaciones de acceso y el estado del pago.</p>
+          <ButtonLink className="mt-4" href="/pro/trabajos" variant="secondary">Mis trabajos</ButtonLink>
         </ProPanel>
       </div>
     </ProPage>

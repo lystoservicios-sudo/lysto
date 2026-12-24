@@ -12,6 +12,17 @@ export function ProfessionalPasswordForm() {
     if (busy) return
     const form = event.currentTarget
     const values = new FormData(form)
+    setMessage('')
+    if (values.get('newPassword') !== values.get('confirmPassword')) {
+      setError('Las contraseñas nuevas no coinciden. Revisá la segunda.')
+      form.querySelector<HTMLInputElement>('input[name="confirmPassword"]')?.focus()
+      return
+    }
+    if (values.get('newPassword') === values.get('currentPassword')) {
+      setError('Elegí una contraseña diferente de la actual.')
+      form.querySelector<HTMLInputElement>('input[name="newPassword"]')?.focus()
+      return
+    }
     setBusy(true); setMessage(''); setError('')
     try {
       await privateRequest('/api/professional/account/password', 'POST', {
@@ -24,7 +35,7 @@ export function ProfessionalPasswordForm() {
     } catch (failure) { setError(requestError(failure)) }
     finally { setBusy(false) }
   }
-  return <form className="pro-panel space-y-4" onSubmit={(event) => void submit(event)}>
+  return <form className="pro-panel pro-password space-y-4" onSubmit={(event) => void submit(event)} onInput={() => { setError(''); setMessage('') }}>
     <label className="block">Contraseña actual
       <input className="mt-1 block w-full rounded border p-3" name="currentPassword" type="password" autoComplete="current-password" required maxLength={128} disabled={busy} />
     </label>

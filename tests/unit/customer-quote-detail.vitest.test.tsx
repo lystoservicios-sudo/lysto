@@ -58,6 +58,8 @@ describe('individual customer quote detail', () => {
     render(<CustomerQuoteDetail quoteId={quoteId} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ver presupuesto' }))
     expect(screen.getByText('Presupuesto vencido')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Solicitar un nuevo presupuesto' }).getAttribute('href')).toBe('/app/solicitar/aire-acondicionado')
+    expect(screen.queryByText('Revisás y aceptás el presupuesto')).toBeNull()
     expect((screen.getByRole('button', { name: 'Aceptar y solicitar profesional' }) as HTMLButtonElement).disabled).toBe(true)
   })
 

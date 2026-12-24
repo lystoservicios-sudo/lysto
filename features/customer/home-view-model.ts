@@ -1,7 +1,7 @@
 import { getMaintenanceTask } from '@/lib/customer/maintenance-plan'
 import type { JobStatus, MaintenanceOption, RequestStatus } from '@/lib/domain/types'
 import { isExpiredAutomaticRequest, type RequestVisitContext } from '@/lib/jobs/visit-address'
-import { customerInitialPaymentState, type CustomerServiceCheckoutSource } from '@/features/customer/services-view-model'
+import { customerInitialPaymentState, customerVisitTiming, type CustomerServiceCheckoutSource } from '@/features/customer/services-view-model'
 
 export type HomeDataset<T> =
   | { state: 'ready'; items: T[] }
@@ -108,6 +108,7 @@ export type HomeActivityItem = {
   timezone?: HomeVisitSource['timezone']
   professionalName?: string
   dueAt?: string | null
+  quoteTotal?: number | null
   sortAt: string
 }
 
@@ -222,6 +223,7 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
         priority: 1,
         eyebrow: 'Decisión pendiente',
         title: 'Tu presupuesto está listo',
+        quoteTotal: quote.total,
         description: 'Revisá el alcance y el importe antes de decidir.',
         subject: quote.scope,
         action: {
@@ -325,12 +327,24 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
     }
     if (job.status === 'confirmed' && source.checkouts.state === 'ready' &&
       customerInitialPaymentState(checkoutByJob.get(job.id) ?? [], job.id) === 'approved' && job.visitState === 'ready' && job.visit) {
+      const timing = customerVisitTiming(job.visit, Date.parse(source.now))
+      if (timing === 'elapsed' || timing === 'invalid') {
+        addActivity(activity, {
+          ...common, kind: 'progress', priority: 3, eyebrow: 'Visita en seguimiento',
+          title: job.issueLabel,
+          description: timing === 'elapsed'
+            ? 'Ya pasó el horario previsto. Revisá el estado del servicio o pedí ayuda desde el detalle.'
+            : 'Consultá el detalle para verificar el horario de la visita.',
+          action: { label: 'Ver seguimiento', href: `/app/trabajos/${job.id}` }
+        })
+        continue
+      }
       addActivity(activity, {
         ...common,
         kind: 'visit',
         priority: 2,
         eyebrow: checkoutByJob.get(job.id)?.some(row => row.extraId === null && row.liveMode === false)
-          ? 'Visita de prueba' : 'Próxima visita',
+          ? 'Visita de prueba' : timing === 'current' ? 'Horario de visita' : 'Próxima visita',
         title: job.issueLabel,
         description: 'La visita está confirmada.',
         action: { label: 'Ver seguimiento', href: `/app/trabajos/${job.id}` },
@@ -426,9 +440,14 @@ export function buildCustomerHomeViewModel(source: CustomerHomeSource): Customer
     })
   }
 
-  const allActivity = [...activity.values()].sort(
-    (left, right) => left.priority - right.priority || right.sortAt.localeCompare(left.sortAt)
-  )
+  // Decide what belongs on the first screen before truncating the history.
+  const allActivity = [...activity.values()].sort((left, right) => {
+    if (left.priority !== right.priority) return left.priority - right.priority
+    if (left.kind === 'visit' && right.kind === 'visit')
+      return Date.parse(left.startsAt!) - Date.parse(right.startsAt!)
+    if (left.kind === 'visit' || right.kind === 'visit') return left.kind === 'visit' ? -1 : 1
+    return right.sortAt.localeCompare(left.sortAt)
+  })
   const decisions = allActivity.filter((item) => item.kind === 'decision')
   const remaining = allActivity.filter((item) => item.kind !== 'decision')
   const visible = [...decisions, ...remaining.slice(0, Math.max(0, 6 - decisions.length))]

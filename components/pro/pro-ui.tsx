@@ -6,14 +6,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarDays,
-  ClipboardList,
-  Home,
   Search,
-  UserRound,
-  Wrench,
   type LucideIcon
 } from 'lucide-react'
+import { ProfessionalNavigation } from './professional-navigation'
 import { PageIntro } from '@/components/customer/page-intro'
 import { FormFeedback } from '@/components/customer/states'
 import { Input } from '@/components/ui/input'
@@ -25,30 +21,7 @@ export function ProWorkspace({ children, pending = false }: { children: ReactNod
   return (
     <div className="pro-workspace">
       {children}
-      {!onboarding && !pending && (
-        <nav className="pro-bottom-nav" aria-label="Navegación profesional móvil">
-          {(
-            [
-              ['Inicio', '/pro/dashboard', Home],
-              ['Solicitudes', '/pro/solicitudes', ClipboardList],
-              ['Trabajos', '/pro/trabajos', Wrench],
-              ['Agenda', '/pro/agenda', CalendarDays],
-              ['Perfil', '/pro/perfil', UserRound]
-            ] as const
-          ).map(([label, href, Icon]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={
-                pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined
-              }
-            >
-              <Icon size={21} aria-hidden="true" />
-              <span>{label}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
+      {!onboarding && !pending && <ProfessionalNavigation pathname={pathname} />}
     </div>
   )
 }
@@ -81,12 +54,14 @@ export function ProPage({
 }
 
 export function ProPanel({
+  id,
   title,
   description,
   action,
   children,
   className
 }: {
+  id?: string
   title: string
   description?: string
   action?: ReactNode
@@ -94,7 +69,7 @@ export function ProPanel({
   className?: string
 }) {
   return (
-    <section className={cn('pro-panel', className)}>
+    <section id={id} className={cn('pro-panel', className)}>
       <div className="pro-panel-heading">
         <div>
           <h2>{title}</h2>

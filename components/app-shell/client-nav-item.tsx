@@ -33,15 +33,9 @@ export function ClientNavItem({
       aria-current={active ? 'page' : undefined}
       aria-label={accessibleLabel}
       data-primary={primary || undefined}
-      className={primary
-        ? 'relative flex min-h-12 flex-col items-center justify-end gap-1 pb-1 text-xs font-semibold text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2'
-        : `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${active ? 'text-blue-700' : 'text-slate-600'}`}
+      className="client-destination"
     >
-      {primary ? (
-        <span className="-mt-7 grid h-12 w-12 place-items-center rounded-full bg-blue-700 text-white shadow-md shadow-blue-950/20" aria-hidden="true">
-          <Icon className="h-6 w-6" />
-        </span>
-      ) : <Icon aria-hidden="true" className="h-5 w-5" />}
+      <span className="client-destination-icon" aria-hidden="true"><Icon size={22} strokeWidth={active || primary ? 2.25 : 1.85} /></span>
       <span>{label}</span>
     </Link>
   )

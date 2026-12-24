@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Circle, ClipboardList, Clock3, CreditCard, House, MapPin, MoreHorizontal, RefreshCw, ShieldCheck, Wrench } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Circle, ClipboardList, Clock3, CreditCard, MapPin, MoreHorizontal, RefreshCw, ShieldCheck, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { z } from 'zod'
 import { MediaUploader, type SavedPhoto } from '@/components/customer/media-uploader'
@@ -12,6 +12,7 @@ import { professionalJobContextSchema, type ProfessionalJobContext } from '@/lib
 import { professionalDefaultView, professionalExtraState, professionalJobCapabilities, professionalJobViews, professionalResultLabels, type ProfessionalJobData, type ProfessionalJobView } from '@/lib/professional/job-workspace-model'
 import { acknowledgeCommand, recoverCommand } from '@/lib/jobs/recoverable-command'
 import { ProfessionalJobEquipment, ProfessionalJobPhotos } from './job-workspace-media'
+import { ProfessionalNavigation } from './professional-navigation'
 import styles from './job-workspace.module.css'
 
 const money = (value: number) => value.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 })
@@ -79,9 +80,9 @@ function Workspace({ jobId, requestId }: { jobId?: string; requestId?: string })
     try {
       const raw = await readJson(`/api/pricing/job?${jobId ? `jobId=${encodeURIComponent(jobId)}` : `requestId=${encodeURIComponent(requestId ?? '')}`}`, controller.signal)
       const parsed = z.object({ role: z.literal('professional'), job: z.object({ id: z.string().uuid(), request_id: z.string().uuid().optional(), status: z.string() }).passthrough(), equipmentId: z.string().uuid().nullable(), extras: z.array(z.object({ id: z.string().uuid(), status: z.string(), amount: z.coerce.number().finite(), fault: z.string(), description: z.string() }).passthrough()), onsiteDiagnosis: z.unknown().nullable(), finalReport: z.unknown().nullable() }).passthrough().parse(raw)
-      if ((jobId && parsed.job.id !== jobId) || (requestId && parsed.job.request_id !== requestId)) throw new Error('Este trabajo no está disponible para tu cuenta.')
+      if ((jobId && parsed.job.id !== jobId) || (requestId && parsed.job.request_id !== requestId)) throw new JobReadError(403, 'Este trabajo no está disponible para tu cuenta.')
       const result = z.object({ context: professionalJobContextSchema }).parse(await readJson(`/api/pro/jobs/context?jobId=${encodeURIComponent(parsed.job.id)}`, controller.signal))
-      if (result.context.jobId !== parsed.job.id || result.context.equipment?.id && result.context.equipment.id !== parsed.equipmentId) throw new Error('No pudimos verificar el equipo de este servicio.')
+      if (result.context.jobId !== parsed.job.id || result.context.equipment?.id && result.context.equipment.id !== parsed.equipmentId) throw new JobReadError(403, 'No pudimos verificar el equipo de este servicio.')
       if (!alive.current || generation !== epoch.current) return false
       const next = { data: { ...parsed, extras: parsed.extras } as ProfessionalJobData, context: result.context }
       const statusChanged = recordRef.current?.data.job.status !== next.data.job.status || recordRef.current?.data.onsiteDiagnosis?.status !== next.data.onsiteDiagnosis?.status
@@ -101,7 +102,7 @@ function Workspace({ jobId, requestId }: { jobId?: string; requestId?: string })
         setRecord(null); recordRef.current = null; initial.current = true
         setDiagnosis(''); setScope(''); setEvidence([]); setFiles([]); setPhotos([])
       }
-      if (alive.current && generation === epoch.current) { setError(failure instanceof Error && !(failure instanceof z.ZodError) && failure.name !== 'AbortError' ? failure.message : 'No pudimos verificar el estado del servicio. Volvé a consultarlo.'); setBlocked(true) }
+      if (alive.current && generation === epoch.current) { setError(failure instanceof JobReadError ? failure.message : 'No pudimos verificar el estado del servicio. Volvé a consultarlo.'); setBlocked(true) }
       return false
     } finally { window.clearTimeout(timeout); if (alive.current && generation === epoch.current) { setLoading(false); setRefreshing(false) } }
   }, [jobId, requestId])
@@ -178,9 +179,7 @@ function Workspace({ jobId, requestId }: { jobId?: string; requestId?: string })
     } finally { window.clearTimeout(timeout); commandController.current = null; locked.current = false; if (alive.current) setBusy(false) }
   }
 
-  const nav = <nav aria-label="Navegación profesional" className={styles.bottomNav}>{[
-    ['/pro/dashboard', 'Inicio', House], ['/pro/trabajos', 'Trabajos', ClipboardList], ['/pro/agenda', 'Agenda', CalendarDays], ['/pro/pagos', 'Cobros', CreditCard], ['/pro/mas', 'Más', MoreHorizontal]
-  ].map(([href, label, Icon]) => { const Symbol = Icon as typeof House; return <Link key={String(href)} href={String(href)} aria-current={label === 'Trabajos' ? 'page' : undefined}><Symbol size={20} aria-hidden="true" /><span>{String(label)}</span></Link> })}</nav>
+  const nav = <ProfessionalNavigation pathname="/pro/trabajos" detail blocked={busy || uploadBusy} />
   if (loading) return <div className={styles.root}><header className={styles.header}><Link href="/pro/trabajos" className={styles.back} aria-label="Volver a trabajos"><ArrowLeft /></Link><p className={styles.jobName}>Detalle del trabajo</p></header><div className={styles.body} role="status"><p>Cargando tu trabajo…</p><div className={styles.skeleton} /></div></div>
   if (!record) return <div className={styles.root} data-focused="false"><div className={styles.body}><h1 className={styles.title}>No pudimos abrir el trabajo</h1><p role="alert" className={styles.errorNotice}>{error}</p><button className={styles.primary} onClick={() => void load()} disabled={refreshing}>Volver a intentar</button><Link className={styles.secondary} href="/pro/trabajos">Volver a trabajos</Link></div>{nav}</div>
   const { data, context } = record
@@ -190,6 +189,9 @@ function Workspace({ jobId, requestId }: { jobId?: string; requestId?: string })
   const focused = (view === 'diagnosis' && caps.canDiagnose) || view === 'closeout' || (view === 'extras' && extraForm)
   const readonlyDiagnosis = data.onsiteDiagnosis
   const initialApproved = context.initialPaymentStatus === 'approved'
+  const canTravel = initialApproved && !blocked && !caps.readOnly && ['confirmed', 'technician_on_way'].includes(data.job.status)
+  const selectedTab = view === 'equipment' || view === 'activity' ? view : 'summary'
+  const endTime = data.visit?.endsAt && new Date(data.visit.endsAt).toLocaleTimeString('es-AR', { timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })
   const visitAddress = data.visit?.addressLabel ?? data.visitAddressLabel ?? (data.savedQuote?.address ? [data.savedQuote.address.street, data.savedQuote.address.number, data.savedQuote.address.city].filter(Boolean).join(' ') : null)
   const amountValue = Number(data.savedQuote?.quote.customerTotal ?? data.job.final_amount)
   const nextAction = caps.advance ? <button className={styles.primary} disabled={disabled} onClick={() => void command('/api/pricing/job/status', { action: 'advance', jobId: data.job.id, expectedStatus: caps.advance!.expectedStatus }, 'advance')}>{busy ? 'Guardando…' : caps.advance.label}</button> : caps.canDiagnose ? <button className={styles.primary} disabled={disabled} onClick={() => open('diagnosis')}>{readonlyDiagnosis?.status === 'changes_requested' ? 'Corregir diagnóstico' : 'Completar diagnóstico'}</button> : caps.waitingApproval ? <button className={styles.primary} disabled>Esperando aprobación</button> : caps.canClose ? <button className={styles.primary} disabled={disabled} onClick={() => open('closeout')}>Completar informe</button> : data.finalReport ? <button className={styles.primary} onClick={() => open('report')}>Ver informe</button> : null
@@ -249,10 +251,21 @@ function Workspace({ jobId, requestId }: { jobId?: string; requestId?: string })
     </>; break
     case 'payments': content = <><h1 className={styles.title}>Cobros del servicio</h1><p className={styles.subtitle}>Movimientos reales del servicio y sus adicionales.</p><PaymentPanel jobId={data.job.id} jobStatus={data.job.status} serviceAmount={Number.isFinite(amountValue) ? amountValue : null} role="professional" extras={data.extras} readOnly={blocked || caps.expired} onBusyChange={setBusy} /></>; break
     case 'activity': content = <><h1 className={styles.title}>Actividad del trabajo</h1><p className={styles.subtitle}>Registros confirmados de este servicio.</p><ol className={styles.activity}>{[[data.job.created_at, 'Trabajo asignado'], [data.onsiteDiagnosis?.created_at, 'Diagnóstico registrado'], [data.finalReport?.created_at, 'Informe enviado']].filter(([timestamp]) => timestamp).map(([timestamp, label]) => <li key={label} className={styles.activityItem}><span className={styles.activityIcon}><Clock3 size={18} aria-hidden="true" /></span><div className={styles.activityCopy}><strong>{label}</strong><p>{date(timestamp)}</p></div></li>)}</ol><p className={styles.notice}>Estado actual: {statuses[data.job.status] ?? 'En revisión'}. Las acciones de visita son manuales; no hay seguimiento de ubicación.</p></>; break
-    default: content = <><p className={initialApproved ? styles.successNotice : styles.notice}><ShieldCheck size={18} aria-hidden="true" />{initialApproved ? 'Pago inicial aprobado' : data.job.status === 'pending_professional_acceptance' ? 'Primero revisá y aceptá la propuesta' : 'Esperando el pago del cliente'}</p><h1 className={styles.title}>{context.issueLabel}</h1>
+    default: content = <>
+      <h1 className={styles.title}>{context.issueLabel}</h1>
+      {!caps.expired && (initialApproved || !caps.readOnly || data.job.status === 'pending_professional_acceptance') &&
+        <p className={initialApproved ? styles.successNotice : styles.notice}><ShieldCheck size={18} aria-hidden="true" />
+          {initialApproved ? 'Pago inicial aprobado' : data.job.status === 'pending_professional_acceptance' ? 'Primero revisá y aceptá la propuesta' : 'Esperando el pago del cliente'}
+        </p>}
       {data.job.status === 'pending_professional_acceptance' && !caps.expired ? <Link className={styles.primary} href="/pro/solicitudes">Revisar propuesta</Link> : null}
       {caps.expired || caps.readOnly ? <p className={styles.notice}>{caps.expired ? 'La solicitud venció.' : `${statuses[data.job.status] ?? 'Estado por verificar'}.`} Este trabajo está en modo consulta.</p> : null}
-      <section className={styles.section} aria-label="Datos de la visita"><div className={styles.meta}><div className={styles.metaRow}><CalendarDays size={18} aria-hidden="true" /><span>{date(data.visit?.startsAt ?? data.job.scheduled_date)}{!data.visit && data.job.scheduled_time_window ? ` · ${data.job.scheduled_time_window}` : ''}</span></div><div className={styles.metaRow}><MapPin size={18} aria-hidden="true" /><span>{visitAddress ?? 'Dirección no disponible'}</span></div>{context.reportedProblem ? <div className={styles.metaRow}><ClipboardList size={18} aria-hidden="true" /><span>{context.reportedProblem}</span></div> : null}</div></section>
+      <section className={styles.visit} aria-label="Datos de la visita">
+        <div className={styles.metaRow}><CalendarDays size={18} aria-hidden="true" />
+          <strong>{date(data.visit?.startsAt ?? data.job.scheduled_date)}{endTime ? ' a ' + endTime : !data.visit && data.job.scheduled_time_window ? ' · ' + data.job.scheduled_time_window : ''}</strong>
+        </div>
+        <div className={styles.metaRow}><MapPin size={18} aria-hidden="true" /><span>{visitAddress ?? 'Dirección no disponible'}</span></div>
+        {context.reportedProblem && <div className={styles.metaRow}><ClipboardList size={18} aria-hidden="true" /><span>{context.reportedProblem}</span></div>}
+      </section>
       <button type="button" className={styles.rowButton} aria-label={context.equipment?.nickname ?? 'Equipo del servicio'} onClick={() => open('equipment')} disabled={busy || uploadBusy}><Image src="/images/service-request/air-neutral.webp" width={104} height={70} className={styles.thumbnail} alt="Ilustración orientativa del aire acondicionado" /><span className={styles.rowCopy}><span className={styles.rowTitle}>{context.equipment?.nickname ?? 'Equipo del servicio'}</span><span className={styles.rowDescription}>{[context.equipment?.brand, context.equipment?.model, context.equipment?.frigorias ? `${context.equipment.frigorias} frigorías` : null].filter(Boolean).join(' · ') || 'Ubicación, ficha e historial'}</span></span><ChevronRight size={18} aria-hidden="true" /></button>
       {context.requestPhotoIds?.length ? <details className={styles.section}><summary className={styles.rowTitle}>Fotos enviadas por el cliente ({context.requestPhotoIds.length})</summary><ProfessionalJobPhotos ids={context.requestPhotoIds} label="Fotos de la solicitud" /></details> : null}
       {row('Diagnóstico y alcance', readonlyDiagnosis ? 'Ver el diagnóstico y la respuesta del cliente.' : 'Se completa durante la visita.', caps.canDiagnose ? 'diagnosis' : 'approval', ClipboardList)}
@@ -260,13 +273,31 @@ function Workspace({ jobId, requestId }: { jobId?: string; requestId?: string })
       {context.accessInstructions ? <details className={styles.section}><summary className={styles.rowTitle}>Indicaciones de acceso</summary><p className={styles.quiet}>{context.accessInstructions}</p></details> : null}
       {Number.isFinite(amountValue) && amountValue > 0 ? <div className={styles.ledger}><span>Servicio base</span><strong>{money(amountValue)}</strong></div> : null}
       {row('Cobros del servicio', 'Estado real del pago inicial y los adicionales.', 'payments', CreditCard)}
-      {data.finalReport ? row('Informe del servicio', 'Resultado y evidencia enviada al cliente.', 'report') : null}<div className={styles.actionFooter}>{nextAction}{visitAddress && !caps.readOnly ? <a className={styles.secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(visitAddress)}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><MapPin size={18} aria-hidden="true" />Cómo llegar</a> : null}{!initialApproved && !caps.readOnly ? <button className={styles.secondary} disabled={disabled} onClick={() => void load()}>Consultar pago</button> : null}</div></>
+      {data.finalReport ? row('Informe del servicio', 'Resultado y evidencia enviada al cliente.', 'report') : null}
+      <div className={styles.actionFooter}>
+        {nextAction}
+        {visitAddress && canTravel && <a className={styles.secondary} href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(visitAddress)}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><MapPin size={18} aria-hidden="true" />Cómo llegar</a>}
+        {!initialApproved && !caps.readOnly && <button className={styles.secondary} disabled={disabled} onClick={() => void load()}>Consultar pago</button>}
+      </div></>
   }
   return <div className={styles.root} data-focused={focused ? 'true' : 'false'} aria-busy={busy || refreshing}>
     <header className={styles.header}>{view === 'summary' ? <Link className={styles.back} aria-label="Volver a trabajos" href="/pro/trabajos" aria-disabled={busy || uploadBusy} onClick={event => { if (busy || uploadBusy) event.preventDefault() }}><ArrowLeft /></Link> : <button className={styles.back} aria-label="Volver al detalle" disabled={busy || uploadBusy} onClick={() => open('summary')}><ArrowLeft /></button>}<p className={styles.jobName}>Trabajo #{data.job.id.slice(0, 8).toUpperCase()}</p><button type="button" className={styles.moreButton} aria-label="Opciones del trabajo" aria-expanded={menu} disabled={busy || uploadBusy} onClick={() => setMenu(value => !value)}><MoreHorizontal /></button></header>
     {menu ? <div className={styles.section}><button className={styles.secondary} disabled={disabled} onClick={() => void load()}>Actualizar trabajo</button><Link className={styles.secondary} href={`/pro/soporte?jobId=${data.job.id}`}>Ayuda con el servicio</Link></div> : null}
-    {!focused ? <div className={styles.tabs} role="tablist" aria-label="Secciones del trabajo">{([['summary', 'Detalle'], ['equipment', 'Equipo'], ['activity', 'Actividad']] as const).map(([id, label]) => <button role="tab" aria-selected={view === id} aria-controls="professional-job-panel" className={styles.tab} key={id} disabled={busy || uploadBusy} onClick={() => open(id)}>{label}</button>)}</div> : null}
-    <div key={view} ref={heading} tabIndex={-1} id="professional-job-panel" className={styles.body}>
+    {!focused && <div className={styles.tabs} role="tablist" aria-label="Secciones del trabajo">
+      {([['summary', 'Detalle'], ['equipment', 'Equipo'], ['activity', 'Actividad']] as const).map(([id, label]) =>
+        <button role="tab" id={'job-tab-' + id} aria-selected={selectedTab === id} aria-controls="professional-job-panel"
+          className={styles.tab} key={id} disabled={busy || uploadBusy} onClick={() => open(id)}
+          tabIndex={selectedTab === id ? 0 : -1} onKeyDown={event => {
+            const tabs = Array.from(event.currentTarget.parentElement!.querySelectorAll('button'))
+            const index = tabs.indexOf(event.currentTarget)
+            const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key]
+            if (next === undefined) return
+            event.preventDefault()
+            tabs[(next + tabs.length) % tabs.length].focus()
+          }}>{label}</button>
+      )}
+    </div>}
+    <div key={view} ref={heading} tabIndex={-1} id="professional-job-panel" role={focused ? undefined : 'tabpanel'} aria-labelledby={focused ? undefined : 'job-tab-' + selectedTab} className={styles.body}>
       {error ? <div role="alert" className={styles.errorNotice}><p>{error}</p><button className={styles.secondary} disabled={busy || refreshing} onClick={() => void load()}>Consultar estado</button></div> : null}
       {blocked ? <p className={styles.notice}>Las acciones están pausadas hasta verificar el estado actual del trabajo.</p> : null}
       {content}

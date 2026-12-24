@@ -5,6 +5,10 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   AirVent,
+  Wallet,
+  LockKeyhole,
+  ContactRound,
+  Ellipsis,
   BarChart3,
   CalendarDays,
   ChevronRight,
@@ -37,6 +41,10 @@ import { cn } from '@/lib/utils/cn'
 import { canAccessAdminModule } from '@/components/admin/admin-model'
 
 const navigationIcons: Record<AppNavigationIcon, LucideIcon> = {
+  wallet: Wallet,
+  security: LockKeyhole,
+  more: Ellipsis,
+  client: ContactRound,
   home: Home,
   plus: PlusCircle,
   work: Wrench,
@@ -87,9 +95,9 @@ function NavigationItems({ role, compact = false, onNavigate, adminPermissions }
   )
 
   return (
-    <nav aria-label={`Secciones de ${appRoleLabels[role]}`} className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+    <nav aria-label={`Secciones de ${appRoleLabels[role]}`} className="lysto-side-links min-h-0 flex-1 overflow-y-auto px-2 py-3">
       <p className={cn('px-2 pb-2 text-xs font-semibold text-slate-500', compact && 'sr-only')}>
-        Navegación
+        {role === 'Admin' ? 'Gestión diaria' : role === 'Profesional' ? 'Mi jornada' : 'Navegación'}
       </p>
       <ul className="space-y-1">
         {items.map(({ label, href, icon }) => {
@@ -98,6 +106,8 @@ function NavigationItems({ role, compact = false, onNavigate, adminPermissions }
 
           return (
             <li key={href}>
+              {((role === 'Profesional' && href === '/pro/mercadopago') || (role === 'Admin' && href === '/admin/reclamos')) &&
+                <span className={compact ? 'sr-only' : 'lysto-section-label'}>{role === 'Admin' ? 'Seguimiento' : 'Mi cuenta'}</span>}
               <Link
                 href={href}
                 aria-current={isActive ? 'page' : undefined}
@@ -194,7 +204,7 @@ function MobileSidebar({ role, adminPermissions }: { role: AppRole; adminPermiss
   return createPortal(
     <div className="fixed inset-0 z-50 md:hidden">
       <button
-        type="button"
+        type="button" tabIndex={-1}
         aria-label="Cerrar navegación al tocar fuera"
         onClick={() => setMobileOpen(false)}
         className="lysto-shell-backdrop absolute inset-0 h-full w-full bg-slate-950/45"
@@ -228,7 +238,6 @@ function MobileSidebar({ role, adminPermissions }: { role: AppRole; adminPermiss
         </div>
         <div className="px-4 pt-4">
           <p className="text-sm font-bold text-slate-950">{appRoleLabels[role]}</p>
-          <p className="mt-0.5 text-xs leading-5 text-slate-500">Accesos temporales para validar la estructura.</p>
         </div>
         <NavigationItems role={role} onNavigate={() => setMobileOpen(false)} adminPermissions={adminPermissions} />
       </aside>

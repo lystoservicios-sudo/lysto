@@ -62,8 +62,8 @@ export function RegistrationAccess({ token, onLegacy }: { token?: string; onLega
   return <section className={styles.access}>
     <RegistrationAccessBrand />
     <div className={styles.intro}>
-      <h1>{token ? 'Ingresá para comenzar' : 'Retomá tu registro'}</h1>
       <p className={styles.eyebrow}>Invitación de Lysto</p>
+      <h1>{token ? 'Ingresá para comenzar' : 'Retomá tu registro'}</h1>
       <p>Usá el correo y la clave provisoria que recibiste por email. Si ya la cambiaste, ingresá con tu contraseña actual.</p>
     </div>
     <form action={formAction} className={styles.form} aria-busy={pending}>
@@ -77,6 +77,7 @@ export function RegistrationAccess({ token, onLegacy }: { token?: string; onLega
       <div className={styles.actions}>
         <button type="submit" className={styles.primary} disabled={pending}>{pending ? 'Ingresando…' : 'Ingresar y continuar'}</button>
         <p className={styles.savedHint}>Tu avance se guarda al continuar cada paso.</p>
+        <Link className={styles.help} href="/recuperar?equipo=1">Olvidé mi contraseña</Link>
         <Link className={styles.help} href="/contacto">Necesito ayuda</Link>
       </div>
     </form>

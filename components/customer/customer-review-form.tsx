@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Star } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 
@@ -111,12 +112,10 @@ export function CustomerReviewForm({
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
-      <div className="min-w-0 space-y-5 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+      <fieldset disabled={submission.state === 'pending' || submission.state === 'success'} className="min-w-0 space-y-5 rounded-[18px] border border-[#dce5f0] bg-white p-4 shadow-sm sm:p-6">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-blue-700">
-            Trabajo {jobId}
-          </p>
-          <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">
+          <p className="text-sm font-semibold text-[#075bea]">Servicio #{jobId.slice(0, 8)}</p>
+          <h2 className="mt-2 text-xl font-bold tracking-tight text-[#102443]">
             Contanos cómo fue el servicio
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -166,7 +165,9 @@ export function CustomerReviewForm({
           </span>
         </label>
 
+        {canPersist && !isComplete && <p role="status" className="text-sm text-[#52657d]">Para enviar, calificá el servicio y al profesional y respondé las dos preguntas.</p>}
         <FormFeedback state={submission.state} message={submission.message} />
+        {submission.state === 'success' ? <Link className="flex min-h-12 items-center justify-center rounded-xl bg-[#075bea] px-4 text-white" href="/app/trabajos">Ver mis servicios</Link> : (
         <Button
           type="button"
           className="w-full"
@@ -175,13 +176,13 @@ export function CustomerReviewForm({
           onClick={() => void handleSubmit()}
         >
           {submission.state === 'pending' ? 'Enviando calificación' : 'Enviar calificación'}
-        </Button>
+        </Button>)}
         {!canPersist ? (
           <p className="text-center text-xs font-semibold leading-5 text-slate-500">
             La calificación estará disponible sobre el trabajo real confirmado.
           </p>
         ) : null}
-      </div>
+      </fieldset>
 
       <InfoNotice
         tone="security"
@@ -229,12 +230,12 @@ function RatingGroup({
 
   return (
     <fieldset>
-      <legend className="text-sm font-black text-slate-950">{label}</legend>
+      <legend className="text-[15px] font-semibold text-[#102443]">{label}</legend>
       <div
         role="radiogroup"
         aria-label={label}
         onKeyDown={handleKeyDown}
-        className="mt-3 grid grid-cols-5 gap-2 sm:flex"
+        className="mt-2 grid grid-cols-5 gap-1 min-[360px]:gap-2 sm:flex"
       >
         {[1, 2, 3, 4, 5].map((rating, index) => (
           <button
@@ -249,10 +250,10 @@ function RatingGroup({
             tabIndex={value === rating || (value === 0 && rating === 1) ? 0 : -1}
             onClick={() => onChange(rating)}
             className={cn(
-              'grid aspect-square min-w-0 w-full place-items-center rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:h-11 sm:w-11',
+              'grid min-h-11 min-w-0 w-full place-items-center rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 sm:h-11 sm:w-11',
               value >= rating
-                ? 'border-blue-200 bg-blue-50 text-blue-700'
-                : 'border-slate-200 bg-white text-slate-400 hover:bg-slate-50'
+                ? 'border-[#075bea] bg-[#eaf2ff] text-[#075bea]'
+                : 'border-[#dce5f0] bg-white text-[#52657d] hover:bg-slate-50'
             )}
           >
             <Star aria-hidden="true" className={cn('h-5 w-5', value >= rating && 'fill-current')} />
@@ -278,7 +279,7 @@ function BinaryQuestion({
 }) {
   return (
     <fieldset>
-      <legend className="text-sm font-black text-slate-950">{label}</legend>
+      <legend className="text-[15px] font-semibold text-[#102443]">{label}</legend>
       <div role="radiogroup" aria-label={label} className="mt-3 grid gap-2 sm:grid-cols-2">
         {(
           [
@@ -295,7 +296,7 @@ function BinaryQuestion({
             className={cn(
               'min-h-12 rounded-2xl border px-4 py-3 text-left text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
               value === option.value
-                ? 'border-blue-300 bg-blue-50 text-blue-950'
+                ? 'border-[#075bea] bg-[#eaf2ff] text-[#075bea]'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             )}
           >

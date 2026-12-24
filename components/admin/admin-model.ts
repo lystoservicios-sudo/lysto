@@ -9,10 +9,11 @@ export const adminModules = [
   {
     group: 'Operaciones',
     items: [
-      ['Dashboard', 'dashboard'],
+      ['Inicio', 'dashboard'],
       ['Solicitudes', 'solicitudes'],
+      ['Crear solicitud', 'solicitudes/nueva'],
       ['Trabajos', 'trabajos'],
-      ['Matching', 'matching'],
+      ['Asignar técnicos', 'matching'],
       ['Zonas', 'zonas']
     ]
   },
@@ -21,6 +22,7 @@ export const adminModules = [
     items: [
       ['Profesionales', 'profesionales'],
       ['Invitaciones', 'profesionales/invitaciones'],
+      ['Requisitos de alta', 'profesionales/requisitos'],
       ['Clientes', 'clientes'],
       ['Equipos', 'equipos']
     ]
@@ -39,6 +41,7 @@ export const adminModules = [
     items: [
       ['Pagos', 'pagos'],
       ['Reportes', 'reportes'],
+      ['Calculadora', 'calculadora'],
       ['Precios', 'precios'],
       ['Marketplace', 'marketplace']
     ]
@@ -64,14 +67,16 @@ const modulePermissions: Record<string, readonly AdminPermission[]> = {
   zonas: ['operations'],
   profesionales: ['operations'],
   'profesionales/invitaciones': ['operations'],
+  'profesionales/requisitos': ['operations'],
   clientes: ['operations'],
   equipos: ['operations'],
   calidad: ['quality'],
-  reclamos: ['quality'],
+  reclamos: ['quality', 'operations'],
   garantias: ['quality'],
   auditoria: ['owner'],
   pagos: ['finance'],
   reportes: ['operations'],
+  calculadora: ['operations', 'finance'],
   precios: ['finance'],
   marketplace: ['finance'],
   servicios: ['operations'],
@@ -82,18 +87,49 @@ const modulePermissions: Record<string, readonly AdminPermission[]> = {
 
 export function canAccessAdminModule(route: string, permissions: readonly string[]) {
   if (permissions.includes('owner')) return true
+  if (route === 'solicitudes/nueva') return permissions.includes('operations') && permissions.includes('finance')
   return (modulePermissions[route] ?? []).some((permission) => permissions.includes(permission))
 }
 const labels: Record<string, string> = {
   ...jobStatusLabels,
   pending_assignment: 'Por asignar',
   payment_approved: 'Pago aprobado',
+  draft: 'Borrador',
+  diagnosis_completed: 'Diagnóstico completo',
+  address_completed: 'Domicilio cargado',
+  schedule_completed: 'Horario elegido',
+  price_selected: 'Precio elegido',
+  matching: 'Buscando técnico',
+  assigned: 'Técnico asignado',
+  cancelled: 'Cancelada',
+  expired: 'Vencida',
+  rejected: 'Rechazada',
+  resolved: 'Resuelta',
+  open: 'Abierta',
+  high: 'Alta',
+  medium: 'Media',
+  low: 'Baja',
   pending_payment: 'Pendiente de pago',
   approved: 'Aprobado',
   captured: 'Cobrado',
   under_review: 'En revisión',
   suspended: 'Suspendido',
   connected: 'Conectado',
+  documentos: 'documentación',
+  mercado_pago: 'vincular Mercado Pago',
+  vacuum_pump: 'Bomba de vacío',
+  manifold_r410a_r32: 'Manifold R410A / R32',
+  digital_scale: 'Balanza digital',
+  multimeter: 'Multímetro',
+  clamp_meter: 'Pinza amperométrica',
+  leak_detector: 'Detector de fugas',
+  thermometer: 'Termómetro',
+  ladder: 'Escalera',
+  safety_equipment: 'Elementos de seguridad',
+  operations: 'Operaciones',
+  quality: 'Calidad',
+  finance: 'Finanzas',
+  owner: 'Propietario',
   pending: 'Pendiente',
   not_connected: 'Sin conectar',
   priority: 'Prioritaria',

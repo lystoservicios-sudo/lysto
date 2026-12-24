@@ -15,7 +15,8 @@ export default async function Page({
   return (
     <LiveRecords
       title="Trabajos"
-      description="Trabajos reales y su estado operativo."
+      description="Buscá la visita por fecha, estado o referencia para consultar el detalle."
+      firstHref={cursor ? '/admin/trabajos' : undefined}
       rows={rows.items}
       href={(id) => `/admin/trabajos/${id}`}
       total={rows.total}

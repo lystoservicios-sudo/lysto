@@ -1,14 +1,13 @@
 .feedback {
-  --feedback-blue: #075cff;
-  --feedback-ink: #0d1830;
-  --feedback-muted: #5d6c84;
-  --feedback-line: #e1e7f0;
-  --feedback-ice: #f0f5fd;
+  --feedback-blue: #075bea;
+  --feedback-ink: #102443;
+  --feedback-muted: #52657d;
+  --feedback-line: #dce5f0;
+  --feedback-ice: #eaf2ff;
   box-sizing: border-box; width: 100%; max-width: 640px; min-width: 0;
-  margin: 0 auto; padding: 28px 2px calc(28px + env(safe-area-inset-bottom));
+  margin: 0 auto; padding: clamp(16px,4vw,28px); border: 1px solid var(--feedback-line); border-radius: 18px; background: #fff; box-shadow: 0 3px 12px #10244308;
   color: var(--feedback-ink); animation: feedback-enter 180ms ease-out both;
 }
-:global(.client-app-shell):has(.feedback) { --lysto-canvas: #fff; }
 .feedback *, .feedback *::before, .feedback *::after { box-sizing: border-box; }
 .marker { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--feedback-ice); color: var(--feedback-blue); }
 .eyebrow { margin: 24px 0 8px; color: var(--feedback-muted); font-size: .8125rem; line-height: 1.5; font-weight: 500; }

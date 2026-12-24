@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { AirVent, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Droplets, FileImage, Info, Power, Route, Settings, Snowflake, Sun, Trash2, Volume2, Wrench, type LucideIcon } from 'lucide-react'
+import { AirVent, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, CircleHelp, Droplets, FileImage, Info, Power, Route, Settings, Snowflake, Sun, Trash2, Volume2, Wrench, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MediaUploader, type SavedPhoto } from '@/components/customer/media-uploader'
 import { AIR_CONDITIONING_ISSUES } from '@/lib/domain/constants'
@@ -62,21 +62,25 @@ export function IssueScreen({ equipment, equipmentList, answers, onEquipment, on
   const selected = AIR_CONDITIONING_ISSUES.find(i => i.slug === answers.issue)
   return <>
     <ScreenHeading title="¿Qué está pasando con tu aire?" description="Elegí lo que mejor describe el problema." />
+    <div className={styles.equipmentPicker}>
     <div className={`${styles.hero} ${multiple ? '' : styles.heroSingle}`} aria-label="Equipos guardados" onTouchStart={e => { const t = e.touches[0]; if (t) start.current = { x: t.clientX, y: t.clientY } }} onTouchEnd={e => { const t = e.changedTouches[0]; const initial = start.current; start.current = null; if (t && initial && multiple && Math.abs(t.clientX - initial.x) > 48 && Math.abs(t.clientX - initial.x) > Math.abs(t.clientY - initial.y)) move(t.clientX < initial.x ? 1 : -1) }}>
       {multiple && <button className={styles.heroArrow} aria-label="Aire anterior" onClick={() => move(-1)}><ChevronLeft size={24} aria-hidden /></button>}
       <Image ref={imageRef} key={`${equipment?.id ?? 'new'}:${answers.issue ?? answers.purpose}`} className={styles.heroImage} src={airAsset(answers.issue, equipment)} width={1536} height={1024} alt={`Representación orientativa del aire${equipment ? ` ${equipment.nickname}` : ''}, no un diagnóstico`} priority />
       {multiple && <button className={styles.heroArrow} aria-label="Siguiente aire" onClick={() => move(1)}><ChevronRight size={24} aria-hidden /></button>}
     </div>
     <div className={styles.airCaption}><h2 className={styles.airName}>{equipment?.nickname ?? 'Otro aire o equipo nuevo'}</h2><p className={styles.muted}>{equipmentDescription(equipment)}</p>
-      {multiple && <><div className={styles.dots}>{equipmentList.map((e, i) => <button key={e.id} aria-label={`Elegir ${e.nickname}`} aria-current={i === index ? 'true' : undefined} onClick={() => onEquipment(e.id)} />)}</div><p className={styles.small}>{index + 1} de {equipmentList.length} · Deslizá para cambiar de aire</p></>}
+      {multiple && equipmentList.length <= 4 && <div className={styles.dots}>{equipmentList.map((e, i) => <button key={e.id} aria-label={`Elegir ${e.nickname}`} aria-current={i === index ? 'true' : undefined} onClick={() => onEquipment(e.id)} />)}</div>}
+      {multiple && equipmentList.length > 4 && <select aria-label="Cambiar de aire" value={equipment?.id} onChange={event => onEquipment(event.target.value)}>{equipmentList.map(item => <option key={item.id} value={item.id}>{item.nickname}</option>)}</select>}
       {equipment && <button className={styles.textButton} onClick={() => onEquipment(null)}>Otro aire o equipo nuevo</button>}
       {!equipment && equipmentList.length > 0 && <button className={styles.textButton} onClick={() => onEquipment(equipmentList[0].id)}>Usar un aire guardado</button>}
     </div>
+    </div>
     <p className={styles.caption}>{equipment && !['split', 'inverter', 'on_off'].includes(equipment.equipmentType ?? '') ? 'Ilustración genérica del aire, no de su modelo.' : 'Ilustración del síntoma, no un diagnóstico.'}</p>
     <div role="radiogroup" aria-label="Problema del equipo" onKeyDown={radioKeys}>
-      <div className={styles.symptoms}>{AIR_CONDITIONING_ISSUES.filter(i => !['instalacion', 'mantenimiento'].includes(i.slug)).map(item => { const Icon = icons[item.slug]; return <button type="button" role="radio" aria-checked={answers.purpose === 'repair' && answers.issue === item.slug} className={styles.symptom} key={item.slug} onClick={() => onIssue(item.slug as RequestRepairIssue)}><Icon size={23} strokeWidth={1.7} aria-hidden /><span>{item.title}</span></button> })}</div>
+      <div className={styles.symptoms}>{AIR_CONDITIONING_ISSUES.filter(i => !['instalacion', 'mantenimiento'].includes(i.slug)).map(item => { const Icon = icons[item.slug]; return <button type="button" role="radio" aria-checked={answers.purpose === 'repair' && answers.issue === item.slug} className={styles.symptom} key={item.slug} onClick={() => onIssue(item.slug as RequestRepairIssue)}><Icon size={23} strokeWidth={1.7} aria-hidden /><span>{item.title}</span></button> })}
+        <button type="button" role="radio" aria-checked={answers.purpose === 'repair' && answers.issue === 'unknown'} className={styles.symptom} onClick={() => onIssue('unknown')}><CircleHelp size={23} strokeWidth={1.7} aria-hidden /><span>No sé qué le pasa</span></button>
+      </div>
       {selected && answers.purpose === 'repair' && <div className={styles.issueInfo}><h2>{selected.title}</h2><p className={styles.muted}>{selected.description}</p></div>}
-      <button type="button" role="radio" aria-checked={answers.purpose === 'repair' && answers.issue === 'unknown'} className={styles.textButton} onClick={() => onIssue('unknown')}>No sé qué le pasa</button>
     </div>
     <section className={styles.section}><h2 className={styles.sectionTitle}>Otros servicios</h2><div className={styles.planned} role="radiogroup" aria-label="Otros servicios" onKeyDown={radioKeys}><button role="radio" aria-checked={answers.purpose === 'installation'} onClick={() => onPurpose('installation')}><Wrench size={21} aria-hidden />Instalación<ChevronRight size={17} aria-hidden /></button><button role="radio" aria-checked={answers.purpose === 'maintenance'} onClick={() => onPurpose('maintenance')}><Settings size={21} aria-hidden />Mantenimiento<ChevronRight size={17} aria-hidden /></button></div></section>
   </>

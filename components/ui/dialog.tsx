@@ -49,7 +49,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
     }
 
     if (event.key !== 'Tab') return
-    const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])
+    const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? []).filter(element => !element.closest('[hidden],[inert]'))
     const first = focusable[0]
     const last = focusable.at(-1)
     if (!first || !last) return
@@ -66,10 +66,10 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   if (!mounted || !open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] grid place-items-center p-4">
+    <div className="lysto-dialog-frame fixed inset-0 z-[70] grid place-items-center p-4">
       <button
         type="button"
-        aria-label="Cerrar diálogo al tocar fuera"
+        tabIndex={-1} aria-label="Cerrar diálogo al tocar fuera"
         className="absolute inset-0 h-full w-full bg-slate-950/45"
         onClick={() => onOpenChange(false)}
       />
@@ -80,7 +80,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         onKeyDown={handleKeyDown}
-        className={cn('relative z-10 max-h-[min(90dvh,48rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6', className)}
+        className={cn('lysto-dialog relative z-10 max-h-[min(90dvh,48rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6', className)}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">

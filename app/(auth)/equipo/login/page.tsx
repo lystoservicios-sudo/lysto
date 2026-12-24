@@ -16,5 +16,5 @@ export default async function StaffLoginPage({ searchParams }: { searchParams: P
     return <main className={styles.canvas}><InvitationEntry token={next === '/pro/onboarding' ? undefined : next.split('/')[3]} /></main>
   const destination = await existingLoginDestination(requested)
   if (destination) redirect(destination)
-  return <AuthFrame variant="staff" eyebrow="EQUIPO LYSTO" title="Todo listo para empezar." description="Ingresá con tu cuenta habilitada para acceder a tu espacio de trabajo.">{params.reset === 'success' && <div role="status" className="auth-notice">{authNotice('password-updated')}</div>}<LoginForm staff next={next} /></AuthFrame>
+  return <AuthFrame variant="staff" title="Ingresá al equipo" description="Usá tu cuenta de técnico o de administración.">{params.reset === 'success' && <div role="status" className="auth-notice">{authNotice('password-updated')}</div>}<LoginForm staff next={next} /></AuthFrame>
 }

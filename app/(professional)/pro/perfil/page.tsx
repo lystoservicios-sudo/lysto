@@ -7,6 +7,7 @@ export default async function Page() {
   const canChangePassword = await session.client.rpc('professional_password_change_ready')
   return (
     <LiveProfessionalProfile
+      key={session.professionalId}
       profile={await readProfessionalLiveProfile(session)}
       canChangePassword={!canChangePassword.error && canChangePassword.data === true}
     />

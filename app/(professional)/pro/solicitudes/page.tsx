@@ -4,8 +4,9 @@ import { ProPage } from '@/components/pro/pro-ui'
 export default function Page() {
   return (
     <ProPage
-      title="Propuestas disponibles"
-      description="Revisá y respondé únicamente las propuestas asignadas a tu perfil."
+      title="Mis solicitudes"
+      description="Revisá el horario y el importe antes de responder."
+      back={{ href: '/pro/dashboard', label: 'Mi jornada' }}
     >
       <ServiceOffers />
     </ProPage>

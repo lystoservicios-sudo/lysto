@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,10 @@ type SavedQuote = {
   revision: number
   previous_quote_id: string | null
 }
+const reviewKey = (row: SavedQuote) => row.id + ':' + row.version
+const localDate = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires'
+})
 export function SavedQuotes({
   internal = false,
   canReview = true,
@@ -38,7 +42,9 @@ export function SavedQuotes({
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
-  const [reason, setReason] = useState('')
+  const [reasons, setReasons] = useState<Record<string, string>>({})
+  const openedTarget = useRef('')
+  const canRecalculate = Boolean(onRecalculate)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -46,21 +52,28 @@ export function SavedQuotes({
     let active = true
     setLoading(true)
     setLoadError(false)
-    fetch('/api/pricing/quotes', internal ? undefined : { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    fetch('/api/pricing/quotes', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
       .then(async (res) => {
         const data = await res.json()
         if (!active) return
         if (res.ok) {
-          if (!internal && !Array.isArray(data.quotes)) throw new Error('quotes_unavailable')
-          setRows(data.quotes)
+          if (!Array.isArray(data.quotes)) throw new Error('quotes_unavailable')
+          let loaded: SavedQuote[] = data.quotes
+          const target = internal && canRecalculate ? window.location.hash.slice('#presupuesto-'.length) : ''
+          if (window.location.hash.startsWith('#presupuesto-') && /^[a-f0-9-]{36}$/i.test(target) && !loaded.some(row => row.id === target)) {
+            const result = await fetch('/api/pricing/quotes?quoteId=' + target, { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+            const detail = await result.json()
+            if (!active) return
+            if (result.ok && detail.quotes?.[0]?.id === target) loaded = [detail.quotes[0], ...loaded]
+            else setMessage('No pudimos localizar el presupuesto que querías recalcular.')
+          }
+          setRows(loaded)
           setNextCursor(data.nextCursor ?? null)
-        } else if (internal) setMessage(data.error)
-        else setLoadError(true)
+        } else setLoadError(true)
       })
       .catch(() => {
         if (!active) return
-        if (internal) setMessage('No se pudieron consultar los presupuestos.')
-        else setLoadError(true)
+        setLoadError(true)
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -68,9 +81,26 @@ export function SavedQuotes({
     return () => {
       active = false
     }
-  }, [revision, refresh, internal])
+  }, [revision, refresh, internal, canRecalculate])
+  useEffect(() => {
+    if (!internal || !onRecalculate || loading || loadError) return
+    const hash = window.location.hash.slice(1)
+    if (!hash.startsWith('presupuesto-') || openedTarget.current === hash) return
+    const target = document.getElementById(hash)
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true
+      openedTarget.current = hash
+      target.querySelector('summary')?.focus({ preventScroll: true })
+      target.scrollIntoView?.({ block: 'start' })
+    }
+  }, [rows, internal, onRecalculate, loading, loadError])
   async function act(row: SavedQuote) {
-    if (busy) return
+    const reason = reasons[reviewKey(row)]?.trim() ?? ''
+    if (busy || loading || loadError || (internal && (!canReview || reason.length < 15))) return
+    if (Date.parse(row.expires_at) <= Date.now()) {
+      setMessage('El presupuesto venció. Actualizalo antes de continuar.')
+      return
+    }
     setBusy(row.id)
     try {
       const response = await fetch(
@@ -88,6 +118,8 @@ export function SavedQuotes({
       )
       const data = await response.json()
       if (!response.ok) throw new Error(data.error)
+      if (internal && (data.result?.id !== row.id || data.result.status !== 'ready')) throw new Error('Volvé a consultar el presupuesto antes de continuar.')
+      setReasons(values => ({ ...values, [reviewKey(row)]: '' }))
       setRefresh((value) => value + 1)
       setMessage(
         internal
@@ -104,17 +136,20 @@ export function SavedQuotes({
           throw new Error('No se pudo verificar el estado. Volvé a consultar antes de reintentar.')
         const data = await recovery.json()
         const persisted: SavedQuote | undefined = data.quotes[0]
-        if (persisted)
-          setRows((current) => current.map((item) => (item.id === row.id ? persisted : item)))
+        if (!persisted || persisted.id !== row.id) throw new Error('quote_unavailable')
+        setRows((current) => current.map((item) => (item.id === row.id ? persisted : item)))
         setMessage(
-          !internal && persisted?.status === 'accepted'
+          internal && persisted.status === 'ready'
+            ? 'Alcance verificado. El cliente ya puede aceptar este presupuesto.'
+            : !internal && persisted.status === 'accepted'
             ? 'Solicitud registrada. Recuperamos la confirmación del servidor; no se realizó ningún cobro.'
-            : error instanceof Error
+            : error instanceof Error && error.name === 'Error'
               ? error.message
               : 'La operación no se confirmó. Podés reintentar con el estado actualizado.'
         )
       } catch {
-        setMessage('No se pudo verificar el estado. Volvé a consultar antes de reintentar.')
+        if (internal) setLoadError(true)
+        else setMessage('No se pudo verificar el estado. Volvé a consultar antes de reintentar.')
       }
     } finally {
       setBusy(null)
@@ -138,17 +173,17 @@ export function SavedQuotes({
       setBusy(null)
     }
   }
-  const readReady = internal || (!loading && !loadError)
+  const readReady = !loading && !loadError
   return (
-    <section className="space-y-4">
+    <section className={internal ? 'adm-quotes adm-stack' : 'space-y-4'}>
       <div>
         <h2 className="text-2xl font-black">{heading}</h2>
         {description ? <p className="mt-1 text-sm text-slate-600">{description}</p> : null}
       </div>
-      {!internal && loading ? <p role="status" aria-busy="true" className={moreStyles.notice}>Cargando presupuestos…</p> : null}
-      {!internal && loadError ? <div role="alert" className={moreStyles.error}>
+      {loading ? <p role="status" aria-busy="true" className={internal ? 'adm-notice' : moreStyles.notice}>Cargando presupuestos…</p> : null}
+      {loadError ? <div role="alert" className={internal ? 'adm-stack' : moreStyles.error}>
         <p>No pudimos consultar tus presupuestos. Volvé a intentarlo para ver el estado actualizado.</p>
-        <button type="button" className={moreStyles.textAction} onClick={() => setRefresh((value) => value + 1)}>Volver a consultar presupuestos</button>
+        <button type="button" className={internal ? 'adm-button adm-button-secondary' : moreStyles.textAction} onClick={() => { setMessage(''); setRefresh((value) => value + 1) }}>Volver a consultar presupuestos</button>
       </div> : null}
       {message && readReady ? (
         <p role="status" className="text-sm text-blue-800">
@@ -157,20 +192,13 @@ export function SavedQuotes({
       ) : null}
       {readReady && !rows.length ? (
         <Card className="p-5 text-sm text-slate-600">
-          No hay presupuestos disponibles para esta cuenta.
+          {internal ? 'No hay presupuestos para revisar.' : 'No hay presupuestos disponibles para esta cuenta.'}
         </Card>
       ) : null}
-      {internal && canReview ? (
-        <label className="block text-sm font-semibold">
-          Verificación de alcance, costos y exclusiones
-          <Input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Documentá qué importes y condiciones verificaste"
-          />
-        </label>
-      ) : null}
-      {(readReady ? rows : []).map((row) => (
+      {(readReady ? rows : []).map((row) => {
+        const reason = reasons[reviewKey(row)] ?? ''
+        const reviewable = !['accepted', 'superseded', 'ready'].includes(row.status)
+        return (
         <details
           key={row.id}
           id={`presupuesto-${row.id}`}
@@ -191,25 +219,39 @@ export function SavedQuotes({
           <div className="mt-4 space-y-4">
             <QuoteBreakdown quote={row.quote} internal={internal} status={row.status} />
             <p className="text-xs text-slate-500">
-              Vence: {new Date(row.expires_at).toLocaleString('es-AR')}
+              Vencimiento · {localDate.format(new Date(row.expires_at))}
             </p>
-            {internal && Date.parse(row.expires_at) <= Date.now() ? (
+            {internal && canReview && !['accepted','superseded'].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? (
               <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <p className="text-sm text-amber-950">
-                  Este presupuesto venció el {new Date(row.expires_at).toLocaleString('es-AR')}; no
-                  se puede validar ni enviar al cliente con estos importes.
+                  Este presupuesto venció el {localDate.format(new Date(row.expires_at))}. Actualizá los importes antes de ofrecerlo.
                 </p>
-                <ButtonLink
+                {!onRecalculate && <ButtonLink
                   href={`/admin/calculadora#presupuesto-${row.id}`}
                   variant="secondary"
                 >
                   Recalcular presupuesto
-                </ButtonLink>
+                </ButtonLink>}
               </div>
-            ) : internal && canReview && reason.trim().length < 15 ? (
-              <p className="text-sm text-slate-600">
+            ) : internal && canReview && reviewable ? (
+              <div className="adm-field">
+                <label className="block text-sm font-semibold">
+                  Verificación de alcance, costos y exclusiones
+                  <Input
+                    maxLength={2000}
+                    disabled={Boolean(busy)}
+                    value={reason}
+                    onChange={(event) => {
+                      const text = event.target.value
+                      setReasons(values => ({ ...values, [reviewKey(row)]: text }))
+                    }}
+                    placeholder="Qué importes y condiciones verificaste"
+                  />
+                </label>
+              {reason.trim().length < 15 && <p className="text-sm text-slate-600">
                 Para habilitar la revisión, ingresá un fundamento de al menos 15 caracteres.
-              </p>
+              </p>}
+              </div>
             ) : null}
             {row.previous_quote_id ? (
               <p className="text-xs text-slate-500">
@@ -222,7 +264,7 @@ export function SavedQuotes({
               </p>
             ) : row.status !== 'accepted' ? (
               <div className="flex flex-wrap gap-3">
-                <Button
+                {(!internal || (reviewable && canReview && Date.parse(row.expires_at) > Date.now())) && <Button
                   disabled={
                     Boolean(busy) ||
                     (internal && !canReview) ||
@@ -236,14 +278,14 @@ export function SavedQuotes({
                     : internal
                       ? 'Validar alcance e importes'
                       : 'Aceptar y solicitar profesional'}
-                </Button>
+                </Button>}
                 {internal && onRecalculate ? (
-                  <Button variant="secondary" onClick={() => onRecalculate(row)}>
+                  <Button disabled={Boolean(busy)} variant="secondary" onClick={() => onRecalculate(row)}>
                     Recalcular nueva versión
                   </Button>
                 ) : null}
               </div>
-            ) : (
+            ) : row.request_id ? (
               <ButtonLink
                 href={
                   internal
@@ -254,10 +296,10 @@ export function SavedQuotes({
               >
                 Ver solicitud
               </ButtonLink>
-            )}
+            ) : <p>La solicitud todavía no está disponible.</p>}
           </div>
         </details>
-      ))}
+      )})}
       {readReady && nextCursor ? (
         <Button variant="secondary" disabled={Boolean(busy)} onClick={() => void more()}>
           Cargar más presupuestos

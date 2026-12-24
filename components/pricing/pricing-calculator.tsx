@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { Button, ButtonLink } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { Header } from '@/components/admin/admin-ui'
 import { Card } from '@/components/ui/card'
 import { Field, Input } from '@/components/ui/input'
 import { ADDRESS_SELECTION_REQUIRED, ArgentineAddressFields } from '@/components/location/argentine-address-fields'
@@ -23,10 +24,16 @@ import { ServiceOffers } from './service-offers'
 const fieldClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm'
 export function PricingCalculator({
   canFinance = false,
-  canOperations = true
+  canOperations = true,
+  customers,
+  initialCustomerId = '',
+  hasOlderCustomers = false
 }: {
   canFinance?: boolean
   canOperations?: boolean
+  customers?: { id: string; nickname: string }[]
+  initialCustomerId?: string
+  hasOlderCustomers?: boolean
 }) {
   const [input, setInput] = useState<QuoteInput>({
     issue: 'no_enfria',
@@ -44,7 +51,7 @@ export function PricingCalculator({
   const [locationProof, setLocationProof] = useState('')
   const [date, setDate] = useState(() => earliestCustomerVisitDay())
   const [timeWindow, setTimeWindow] = useState<string>(TIME_WINDOWS[1])
-  const [customerId, setCustomerId] = useState('')
+  const [customerId, setCustomerId] = useState(initialCustomerId)
   const [policy, setPolicy] = useState<QuotePolicy>(defaultQuotePolicy)
   const [policyRevision, setPolicyRevision] = useState(0)
   const [policyReason, setPolicyReason] = useState('')
@@ -73,6 +80,8 @@ export function PricingCalculator({
   const [materialQuantity, setMaterialQuantity] = useState(1)
   const [otherMaterials, setOtherMaterials] = useState<NonNullable<QuoteInput['materials']>>([])
   const [busy, setBusy] = useState(true)
+  const [policyUnavailable, setPolicyUnavailable] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [notice, setNotice] = useState('')
   const [remote, setRemote] = useState<{ key: string; quote: ServiceQuote } | null>(null)
   const [revision, setRevision] = useState(0)
@@ -118,14 +127,16 @@ export function PricingCalculator({
     fetch('/api/pricing/policy')
       .then(async (res) => {
         const data = await res.json()
-        if (active && res.ok) {
+        if (!res.ok || !data.policy || !Number.isInteger(data.revision)) throw new Error()
+        if (active) {
+          setPolicyUnavailable(false)
           setPolicy(data.policy)
           setPolicyRevision(data.revision)
           setSavedPolicy(JSON.stringify(data.policy))
         }
       })
       .catch(() => {
-        if (active) setNotice('No se pudo consultar la política vigente.')
+        if (active) setPolicyUnavailable(true)
       })
       .finally(() => {
         if (active) setBusy(false)
@@ -133,12 +144,13 @@ export function PricingCalculator({
     return () => {
       active = false
     }
-  }, [])
+  }, [attempt])
   const update = <K extends keyof QuoteInput>(name: K, value: QuoteInput[K]) =>
     setInput((previous) => ({ ...previous, [name]: value }))
   async function calculate(save: boolean) {
     if (
       busy ||
+      policyUnavailable ||
       !canOperations ||
       policyDirty ||
       (manual && (!routeConfirmed || manualRouteReason.trim().length < 15)) ||
@@ -200,7 +212,7 @@ export function PricingCalculator({
     }
   }
   async function savePolicy() {
-    if (!canFinance || policyReason.trim().length < 15 || busy) return
+    if (!canFinance || policyUnavailable || policyReason.trim().length < 15 || busy) return
     setBusy(true)
     try {
       const result = await fetch('/api/pricing/policy', {
@@ -228,17 +240,24 @@ export function PricingCalculator({
     }
   }
   return (
-    <fieldset disabled={busy} className="space-y-6">
-      <div>
-        <ButtonLink href="/admin/precios" variant="secondary">
-          Volver a precios
-        </ButtonLink>
-        <h1 className="mt-5 text-3xl font-black">Calculadora de servicios</h1>
-        <p className="mt-2 text-slate-600">
-          Revisá el costo del trabajo, el traslado y la propuesta al técnico antes de ofrecer el
-          presupuesto.
-        </p>
-      </div>
+    <fieldset disabled={busy} className="adm-calculator space-y-6">
+      <Header
+        title="Calculadora de servicios"
+        description={canOperations
+          ? 'Revisá el costo del trabajo, el traslado y la propuesta al técnico antes de ofrecer el presupuesto.'
+          : 'Simulá costos y actualizá las tarifas. Solo Operaciones puede guardar presupuestos.'}
+        back={canFinance ? { href: '/admin/precios', label: 'Volver a precios' } : { href: '/admin/solicitudes', label: 'Volver a solicitudes' }}
+      />
+      {policyUnavailable && <div className="adm-stack">
+        <p role="alert">No pudimos cargar las tarifas vigentes. Volvé a intentarlo antes de cotizar.</p>
+        <Button variant="secondary" onClick={() => { setBusy(true); setAttempt(value => value + 1) }}>Reintentar</Button>
+      </div>}
+      <nav className="adm-jump-links" aria-label="Secciones de la calculadora">
+        <a href="#domicilio">Domicilio</a>
+        <a href="#materiales">Materiales</a>
+        <a href="#resumen">Resumen</a>
+        {canFinance && <a href="#tarifas">Tarifas</a>}
+      </nav>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="space-y-5">
           <Card className="space-y-4 p-5 shadow-none">
@@ -357,7 +376,7 @@ export function PricingCalculator({
             </div>
           </Card>
           <Card className="space-y-4 p-5 shadow-none">
-            <h2 className="text-xl font-bold">Domicilio y traslado</h2>
+            <h2 id="domicilio" className="text-xl font-bold">Domicilio y traslado</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <ArgentineAddressFields idPrefix="quote-location" value={address}
                 labels={{ street: 'Calle', number: 'Altura', city: 'Localidad', province: 'Provincia' }}
@@ -475,7 +494,7 @@ export function PricingCalculator({
             )}
           </Card>
           <Card className="space-y-4 p-5 shadow-none">
-            <h2 className="text-xl font-bold">Materiales y repuestos</h2>
+            <h2 id="materiales" className="text-xl font-bold">Materiales y repuestos</h2>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Concepto">
                 <Input
@@ -547,10 +566,11 @@ export function PricingCalculator({
             </label>
           </Card>
           <Card className="space-y-4 p-5 shadow-none">
+            {canOperations && <>
             {replaces ? (
               <div className="space-y-3">
                 <p className="text-sm">
-                  Nueva revisión del presupuesto {replaces.id}. El cliente se conserva.
+                  Nueva revisión del presupuesto #{replaces.id.slice(0, 8)}. El cliente se conserva.
                 </p>
                 <Field label="Motivo de la nueva revisión">
                   <Input
@@ -570,7 +590,25 @@ export function PricingCalculator({
                 </Button>
               </div>
             ) : null}
-            <Field label="Identificador del cliente (para guardar)">
+            {customers ? (
+              <>
+                <Field label="Cliente del presupuesto">
+                  <select className={fieldClass} disabled={Boolean(replaces)} value={customerId}
+                    onChange={event => setCustomerId(event.target.value)}>
+                    <option value="">Elegí un cliente para guardar</option>
+                    {customerId && !customers.some(customer => customer.id === customerId) && (
+                      <option value={customerId}>Cliente del presupuesto original</option>
+                    )}
+                    {customers.map(customer => (
+                      <option key={customer.id} value={customer.id}>{customer.nickname} · #{customer.id.slice(0, 8)}</option>
+                    ))}
+                  </select>
+                </Field>
+                {(hasOlderCustomers || !customers.length) && !replaces && <p className="text-sm">
+                  Para cotizar a otro cliente, abrí su ficha desde <a href="/admin/clientes" target="_blank" rel="noopener">Clientes en otra pestaña</a>.
+                </p>}
+              </>
+            ) : <Field label="Identificador del cliente (para guardar)">
               <Input
                 aria-label="Identificador del cliente (para guardar)"
                 disabled={Boolean(replaces)}
@@ -578,11 +616,12 @@ export function PricingCalculator({
                 onChange={(e) => setCustomerId(e.target.value)}
                 placeholder="Cliente asociado al presupuesto"
               />
-            </Field>
+            </Field>}
             <div className="flex flex-wrap gap-3">
               <Button
                 disabled={
                   busy ||
+                  policyUnavailable ||
                   !canOperations ||
                   !quote ||
                   policyDirty ||
@@ -596,6 +635,7 @@ export function PricingCalculator({
                 variant="secondary"
                 disabled={
                   busy ||
+                  policyUnavailable ||
                   !canOperations ||
                   (replaces !== null && revisionReason.trim().length < 15) ||
                   !customerId ||
@@ -608,6 +648,7 @@ export function PricingCalculator({
                 Guardar presupuesto
               </Button>
             </div>
+            </>}
             {policyDirty ? (
               <p className="text-sm text-amber-900">
                 Hay tarifas sin guardar. Guardá la configuración antes de calcular o guardar un
@@ -621,8 +662,8 @@ export function PricingCalculator({
             ) : null}
           </Card>
         </div>
-        <aside className="xl:sticky xl:top-20">
-          {quote ? (
+        <aside id="resumen" className="xl:sticky xl:top-20">
+          {policyUnavailable ? <p>El resumen estará disponible cuando se carguen las tarifas.</p> : quote ? (
             <>
               <p className="mb-3 text-xs font-semibold text-slate-500">
                 {remote?.key === key
@@ -642,7 +683,7 @@ export function PricingCalculator({
         </aside>
       </div>
       {canFinance ? (
-        <details className="rounded-2xl border border-slate-200 bg-white p-5">
+        <details id="tarifas" className="rounded-2xl border border-slate-200 bg-white p-5">
           <summary className="cursor-pointer font-bold">
             Tarifas y parámetros de la calculadora
           </summary>
@@ -751,7 +792,7 @@ export function PricingCalculator({
           </Field>
           <Button
             className="mt-4"
-            disabled={busy || policyReason.trim().length < 15}
+            disabled={busy || policyUnavailable || policyReason.trim().length < 15}
             onClick={() => void savePolicy()}
           >
             Guardar configuración validada
@@ -791,7 +832,7 @@ export function PricingCalculator({
             : undefined
         }
       />
-      <ServiceOffers />
+      {canOperations && <ServiceOffers />}
     </fieldset>
   )
 }

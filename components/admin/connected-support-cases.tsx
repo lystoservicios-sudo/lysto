@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { privateRequest, requestError } from '@/lib/http/private-client'
-import { supportCategories, supportPriorityLabels, teamSupportStatusLabels } from '@/lib/support/customer-content'
+import { supportCategories, supportDate, supportPriorityLabels, teamSupportStatusLabels } from '@/lib/support/customer-content'
 import { Badge, Button, Field, Header, Notice, Panel } from './admin-ui'
 
 type Case = {
@@ -58,8 +59,8 @@ const date = new Intl.DateTimeFormat('es-AR', {
 })
 type Draft = { action: string; reason: string; internalNote: string }
 const emptyDraft: Draft = { action: '', reason: '', internalNote: '' }
-type Props = { warranty?: boolean; initialCaseId?: string; canDecideWarranty?: boolean }
-export function ConnectedSupportCases({ warranty = false, initialCaseId, canDecideWarranty = false }: Props) {
+type Props = { warranty?: boolean; quality?: boolean; initialCaseId?: string; canDecideWarranty?: boolean }
+export function ConnectedSupportCases({ warranty = false, quality = false, initialCaseId, canDecideWarranty = false }: Props) {
   const [cases, setCases] = useState<Case[]>([]),
     [selected, setSelected] = useState(initialCaseId ?? ''),
     [drafts, setDrafts] = useState<Record<string, Draft>>({}),
@@ -68,6 +69,7 @@ export function ConnectedSupportCases({ warranty = false, initialCaseId, canDeci
     [error, setError] = useState(''),
     [message, setMessage] = useState('')
   const saving = useRef(false)
+  const details = useRef<HTMLDivElement>(null)
   const generation = useRef(0)
   const load = useCallback(async () => {
     const ticket = ++generation.current
@@ -148,27 +150,43 @@ export function ConnectedSupportCases({ warranty = false, initialCaseId, canDeci
   return (
     <>
       <Header
-        title={warranty ? 'Garantías' : 'Reclamos'}
-        description="Cola real con responsable, vencimiento y cronología."
-        section="Confianza y calidad"
+        title={quality ? 'Calidad' : warranty ? 'Garantías' : 'Reclamos'}
+        description={quality ? 'Revisá los casos que requieren intervención y consultá su historial.'
+          : warranty
+          ? 'Revisá el caso y la vigencia de la cobertura antes de decidir.'
+          : 'Elegí un caso para revisar el plazo, responder al cliente y dejar notas al equipo.'}
         action={
           <Button disabled={busy} onClick={() => void load()}>
             Actualizar
           </Button>
         }
       />
+      {quality && canDecideWarranty && <nav className="adm-jump-links" aria-label="Seguimiento de calidad">
+        <Link href="/admin/reclamos">Ver reclamos</Link>
+        <Link href="/admin/garantias">Revisar garantías</Link>
+      </nav>}
       {error ? <p role="alert">{error}</p> : null}
       {loadFailed && <p role="alert">No pudimos actualizar los casos. Usá Actualizar antes de continuar.</p>}
       {!loadFailed && !busy && selected && !current && <p role="alert">El caso seleccionado no está disponible. Revisá la lista antes de elegir otro.</p>}
       {message ? <Notice success>{message}</Notice> : null}
-      <div className="adm-two-col">
-        <Panel title="Casos">
-          <div className="adm-stack">
+      <div className="adm-two-col adm-case-layout">
+        <Panel title="Casos" description={cases.length >= 100 || warranty ? 'Se consultan los últimos 100 casos recibidos.' : undefined}>
+          <div className="adm-stack adm-case-picker">
+            {busy && !cases.length && <p role="status">Cargando casos…</p>}
             {cases.map((c) => (
               <Button key={c.id} disabled={busy || loadFailed} aria-pressed={selected === c.id}
-                onClick={() => { setSelected(c.id); setMessage(''); setError('') }}>
+                onClick={() => {
+                  setSelected(c.id)
+                  setMessage('')
+                  setError('')
+                  requestAnimationFrame(() => {
+                    details.current?.focus({ preventScroll: true })
+                    details.current?.scrollIntoView?.({ block: 'nearest' })
+                  })
+                }}>
                 <span>
-                  {supportCategories.find(item => item.value === c.category)?.label ?? 'Consulta'} · {supportPriorityLabels[c.severity] ?? 'sin prioridad'} · {teamSupportStatusLabels[c.status] ?? 'En seguimiento'} · {c.id.slice(0, 8)}
+                  <strong>{supportCategories.find(item => item.value === c.category)?.label ?? 'Consulta'}</strong>
+                  <small>{teamSupportStatusLabels[c.status] ?? 'En seguimiento'} · {supportPriorityLabels[c.severity] ?? 'sin prioridad'} · #{c.id.slice(0, 8)}</small>
                 </span>
               </Button>
             ))}
@@ -176,23 +194,23 @@ export function ConnectedSupportCases({ warranty = false, initialCaseId, canDeci
           </div>
         </Panel>
         {current ? (
-          <Panel title={`Caso ${current.id.slice(0, 8)}`}>
+          <Panel title={supportCategories.find(item => item.value === current.category)?.label ?? 'Consulta'}
+            description={`Caso #${current.id.slice(0, 8)}${current.createdAt ? ' · ' + supportDate(current.createdAt) : ''}`}>
             <div className="adm-stack">
-              <Badge value={teamSupportStatusLabels[current.status] ?? 'En seguimiento'} />
+              <div ref={details} tabIndex={-1} className="adm-case-status">
+                <Badge value={teamSupportStatusLabels[current.status] ?? 'En seguimiento'} />
+              </div>
               <p>{current.description}</p>
-              <p>
-                Vence:{' '}
-                {current.dueAt ? date.format(new Date(current.dueAt)) : 'sin plazo'}
-              </p>
-              <p>
-                Responsable: {current.assignedTo ? 'asignado' : 'se asignará al iniciar revisión'}
-              </p>
+              <dl className="adm-facts">
+                <div><dt>Vencimiento</dt><dd>{current.dueAt ? date.format(new Date(current.dueAt)) : 'Sin plazo'}</dd></div>
+                <div><dt>Responsable</dt><dd>{current.assignedTo ? 'Asignado' : 'Se asignará al iniciar la revisión'}</dd></div>
+              </dl>
               {current.warrantyClaim ? (
                 <p>
                   Cobertura calculada:{' '}
                   {current.warrantyClaim.coverageEligible ? 'elegible' : 'no elegible'}
                   {current.warrantyClaim.coverageUntil
-                    ? ` hasta ${current.warrantyClaim.coverageUntil}`
+                    ? ` hasta ${supportDate(current.warrantyClaim.coverageUntil)}`
                     : ''}
                 </p>
               ) : null}
@@ -213,7 +231,7 @@ export function ConnectedSupportCases({ warranty = false, initialCaseId, canDeci
                   <textarea name="reason" required minLength={10} maxLength={3000} value={draft.reason}
                     disabled={busy || loadFailed} onChange={event => change({ reason: event.target.value })} />
                 </Field>
-                <small>La respuesta quedará visible en la consulta.</small>
+                <small>El cliente verá esta respuesta. Escribí al menos 10 caracteres.</small>
                 {decision ? <small>La decisión de garantía solo registra el motivo.</small> : <Field label="Nota interna">
                   <textarea name="internalNote" minLength={2} maxLength={3000} value={draft.internalNote}
                     disabled={busy || loadFailed} onChange={event => change({ internalNote: event.target.value })} />

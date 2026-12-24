@@ -35,7 +35,7 @@ export function ConnectedProfessionalInvitationDetail({ invitation }: { invitati
         <Button disabled={busy} onClick={() => void resend()}>Reenviar invitación</Button>}
     </Panel>
     <Panel title="Registro pendiente">
-      <p>Todavía no completó su invitación. El correo incluye su acceso provisorio al onboarding: datos personales, domicilio, disponibilidad, herramientas, documentación, foto de perfil y Mercado Pago.</p>
+      <p>Todavía no completó su invitación. Con el acceso del correo podrá cargar sus datos personales, domicilio, disponibilidad, herramientas, documentación y foto, y vincular Mercado Pago.</p>
       <p>Trabajos: ninguno. La cuenta no puede recibir asignaciones hasta completar el expediente y superar la revisión de administración.</p>
     </Panel>
   </>

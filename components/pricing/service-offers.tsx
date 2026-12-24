@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { CalendarClock, RefreshCw } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { jobStatusLabels } from '@/lib/domain/job-status-labels'
@@ -30,12 +31,20 @@ type Candidate = {
 }
 
 function preferredStart(job: Job) {
-  const hour = job.scheduled_time_window?.match(/\d{2}/)?.[0] ?? '09'
-  return job.scheduled_date ? `${job.scheduled_date}T${hour}:00` : ''
+  const match = job.scheduled_time_window?.match(/(\d{1,2}):(\d{2})/)
+  const time = match ? match[1].padStart(2, '0') + ':' + match[2] : '09:00'
+  return job.scheduled_date ? job.scheduled_date + 'T' + time : ''
 }
 
 function toUtc(value: string) {
   return new Date(`${value}:00-03:00`).toISOString()
+}
+
+const offerDate = new Intl.DateTimeFormat('es-AR', {
+  timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short', hour12: false
+})
+function offerError(error: unknown, fallback: string) {
+  return error instanceof Error && error.name === 'Error' && error.message ? error.message : fallback
 }
 
 export function ServiceOffers() {
@@ -48,15 +57,26 @@ export function ServiceOffers() {
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [failure, setFailure] = useState('')
+  const [warning, setWarning] = useState<{ id: string; text: string } | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const locked = busy || loading || Boolean(failure)
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     let active = true
-    fetch('/api/pricing/offers')
+    setLoading(true)
+    setFailure('')
+    setWarning(null)
+    fetch('/api/pricing/offers', { cache: 'no-store', signal: AbortSignal.timeout(20000) })
       .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error)
         if (!active) return
+        setCandidates({})
+        setChosen({})
+        setNow(Date.now())
         setJobs(data.jobs ?? [])
         setOffers(data.offers ?? [])
         setRole(data.role)
@@ -65,15 +85,36 @@ export function ServiceOffers() {
         )
       })
       .catch((error) => {
-        if (active) setMessage(error instanceof Error ? error.message : 'No se pudo cargar.')
+        if (active) setFailure(offerError(error, 'No pudimos actualizar las propuestas. Revisá tu conexión.'))
       })
+      .finally(() => { if (active) setLoading(false) })
     return () => {
       active = false
     }
   }, [revision])
 
+  useEffect(() => {
+    const update = () => setNow(Date.now())
+    const next = Math.min(...offers.filter(o => o.status === 'pending').map(o => Date.parse(o.expires_at)).filter(at => at > now))
+    if (!Number.isFinite(next)) return
+    const timer = window.setTimeout(update, Math.min(2147483647, Math.max(1, next - Date.now())))
+    window.addEventListener('focus', update)
+    return () => { window.clearTimeout(timer); window.removeEventListener('focus', update) }
+  }, [offers, now])
+
+  function reload() {
+    setLoading(true)
+    setRevision(value => value + 1)
+  }
+  function invalidate(jobId: string) {
+    setChosen(current => ({ ...current, [jobId]: '' }))
+    setCandidates(current => { const copy = { ...current }; delete copy[jobId]; return copy })
+    setWarning(null)
+    setMessage('')
+  }
   async function findCandidates(job: Job) {
-    if (!starts[job.id]) return
+    if (locked || !starts[job.id]) return
+    invalidate(job.id)
     setBusy(true)
     try {
       const query = new URLSearchParams({
@@ -82,23 +123,20 @@ export function ServiceOffers() {
         durationMinutes: '120',
         travelBufferMinutes: '30'
       })
-      const response = await fetch(`/api/pricing/offers?${query}`)
+      const response = await fetch(`/api/pricing/offers?${query}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error)
-      setCandidates({ ...candidates, [job.id]: data.candidates })
-      setMessage(
-        data.candidates.length
-          ? 'Disponibilidad verificada. Elegí a quién enviar la propuesta.'
-          : 'No hay profesionales habilitados y libres en ese horario.'
-      )
+      setCandidates(current => ({ ...current, [job.id]: data.candidates }))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo verificar la capacidad.')
+      setWarning({ id: job.id, text: offerError(error, 'No pudimos verificar la disponibilidad. Volvé a buscar.') })
     } finally {
       setBusy(false)
     }
   }
 
   async function assign(job: Job) {
+    if (locked || !candidates[job.id]?.some(c => c.id === chosen[job.id])) return
+    setWarning(null)
     setBusy(true)
     try {
       const response = await fetch('/api/pricing/offers', {
@@ -122,15 +160,20 @@ export function ServiceOffers() {
           ? 'Propuesta enviada. La capacidad queda reservada durante 30 minutos.'
           : 'Propuesta enviada. El profesional deberá vincular su cuenta antes del cobro.'
       )
-      setRevision((value) => value + 1)
+      reload()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo enviar la propuesta.')
+      invalidate(job.id)
+      setWarning({ id: job.id, text: offerError(error, 'No pudimos confirmar el envío. Actualizá las propuestas antes de reintentar.') })
     } finally {
       setBusy(false)
     }
   }
 
   async function respond(offer: Offer, response: 'accepted' | 'rejected') {
+    if (locked || offer.status !== 'pending') return
+    if (!(Date.parse(offer.expires_at) > Date.now())) { setNow(Date.now()); return }
+    setWarning(null)
+    setMessage('')
     setBusy(true)
     try {
       const result = await fetch('/api/pricing/offers', {
@@ -155,48 +198,67 @@ export function ServiceOffers() {
             ? 'La propuesta venció y volvió a la cola de asignación.'
             : 'Propuesta rechazada y devuelta a operaciones.'
       )
-      setRevision((value) => value + 1)
+      reload()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No se pudo responder la propuesta.')
+      setWarning({ id: offer.id, text: offerError(error, 'No pudimos confirmar la respuesta. Actualizá las propuestas.') })
     } finally {
       setBusy(false)
     }
   }
 
+  const visible = offers.filter(offer => offer.status === 'accepted' || Date.parse(offer.expires_at) > now)
+    .sort((a, b) => a.status === 'pending' && b.status === 'pending'
+      ? Date.parse(a.expires_at) - Date.parse(b.expires_at)
+      : Number(b.status === 'pending') - Number(a.status === 'pending'))
   return (
-    <section className="space-y-4">
-      <h2 className="text-2xl font-black">Propuestas de trabajo</h2>
+    <section className="lysto-offers space-y-4" aria-busy={busy || loading}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-bold tracking-tight">Propuestas de trabajo</h2>
+        <Button variant="secondary" disabled={busy || loading} onClick={reload}>
+          <RefreshCw size={16} aria-hidden />{failure ? 'Reintentar' : 'Actualizar'}
+        </Button>
+      </div>
+      {loading && <p role="status">Consultando propuestas…</p>}
+      {failure && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">{failure}</p>}
       {message ? (
         <p role="status" className="text-sm text-blue-800">
           {message}
         </p>
       ) : null}
-      {role === 'admin' && !jobs.length ? (
+      {!loading && !failure && role === 'admin' && !jobs.length ? (
         <Card className="p-5">No hay trabajos por asignar.</Card>
       ) : null}
-      {role === 'professional' && !offers.length ? (
+      {!loading && !failure && role === 'professional' && !visible.length ? (
         <Card className="p-5">No tenés propuestas pendientes.</Card>
       ) : null}
       {jobs.map((job) => (
         <Card key={job.id} className="space-y-3 p-5">
-          <p className="font-bold">
-            Visita {job.scheduled_date ?? 'por coordinar'} · {jobStatusLabels[job.status]}
-          </p>
+          <p className="text-sm font-semibold text-blue-700">{jobStatusLabels[job.status]} · {job.id.slice(0, 8).toUpperCase()}</p>
+          <h3 className="flex items-center gap-2 font-bold">
+            <CalendarClock size={18} aria-hidden />
+            Visita {job.scheduled_date?.split('-').reverse().join('/') ?? 'por coordinar'} {job.scheduled_time_window}
+          </h3>
           <label className="block text-sm font-semibold">
             Inicio propuesto
             <input
               className="mt-1 block rounded-xl border border-slate-200 p-2"
+              disabled={locked}
               type="datetime-local"
               value={starts[job.id] ?? ''}
-              onChange={(event) => setStarts({ ...starts, [job.id]: event.target.value })}
+              onChange={(event) => { invalidate(job.id); setStarts({ ...starts, [job.id]: event.target.value }) }}
             />
           </label>
-          <Button disabled={busy || !starts[job.id]} onClick={() => void findCandidates(job)}>
+          <Button disabled={locked || !starts[job.id]} onClick={() => void findCandidates(job)}>
             Verificar profesionales disponibles
           </Button>
-          {candidates[job.id] ? (
+          {warning?.id === job.id && <p role="alert" className="text-sm text-red-800">{warning.text}</p>}
+          {candidates[job.id] && <p role="status" className="text-sm text-slate-600">{candidates[job.id].length
+            ? 'Disponibilidad verificada. Elegí a quién enviar la propuesta.'
+            : 'No hay profesionales habilitados y libres en ese horario.'}</p>}
+          {candidates[job.id]?.length ? (
             <div className="flex flex-wrap gap-3">
               <select
+                disabled={locked}
                 aria-label="Profesional para la propuesta"
                 className="max-w-full rounded-xl border border-slate-200 p-2"
                 value={chosen[job.id] ?? ''}
@@ -211,7 +273,7 @@ export function ServiceOffers() {
                   </option>
                 ))}
               </select>
-              <Button disabled={busy || !chosen[job.id]} onClick={() => void assign(job)}>
+              <Button disabled={locked || !chosen[job.id]} onClick={() => void assign(job)}>
                 Enviar propuesta por 30 minutos
               </Button>
             </div>
@@ -221,31 +283,34 @@ export function ServiceOffers() {
           </ButtonLink>
         </Card>
       ))}
-      {offers.map((offer) => (
+      {visible.map((offer) => (
         <Card key={offer.id} className="space-y-3 p-5">
-          <p className="font-bold">
-            {offer.status === 'pending' ? 'Propuesta pendiente' : 'Trabajo aceptado'} · vence{' '}
-            {new Date(offer.expires_at).toLocaleString('es-AR')}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">{offer.status === 'pending' ? 'Propuesta pendiente' : 'Trabajo aceptado'}</h3>
+            <small className="text-slate-600">Trabajo #{offer.job_id.slice(0, 8).toUpperCase()}</small>
+          </div>
+          {offer.status === 'pending' && <p className="flex items-center gap-2 text-sm font-medium text-amber-900"><CalendarClock size={17} aria-hidden />Respondé antes del {offerDate.format(new Date(offer.expires_at))}</p>}
+          {warning?.id === offer.id && <p role="alert" className="text-sm text-red-800">{warning.text}</p>}
           <ButtonLink href={`/pro/trabajos/${offer.job_id}`} variant="secondary">
             Revisar presupuesto, alcance y visita
           </ButtonLink>
           {offer.status === 'pending' ? (
             <>
               <textarea
+                disabled={locked}
                 aria-label="Motivo si rechazás"
                 className="block w-full rounded-xl border border-slate-200 p-2"
-                placeholder="Motivo del rechazo"
+                placeholder="Si rechazás, indicá el motivo (mínimo 10 caracteres)"
                 value={reasons[offer.id] ?? ''}
                 onChange={(event) => setReasons({ ...reasons, [offer.id]: event.target.value })}
               />
-              <div className="flex gap-3">
-                <Button disabled={busy} onClick={() => void respond(offer, 'accepted')}>
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={locked} onClick={() => void respond(offer, 'accepted')}>
                   Aceptar propuesta
                 </Button>
                 <Button
                   variant="secondary"
-                  disabled={busy || (reasons[offer.id]?.trim().length ?? 0) < 10}
+                  disabled={locked || (reasons[offer.id]?.trim().length ?? 0) < 10}
                   onClick={() => void respond(offer, 'rejected')}
                 >
                   Rechazar con motivo
@@ -253,7 +318,7 @@ export function ServiceOffers() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-amber-800">El inicio requiere pago aprobado.</p>
+            <p className="text-sm text-slate-600">Revisá el estado del pago en el detalle antes de iniciar la visita.</p>
           )}
         </Card>
       ))}

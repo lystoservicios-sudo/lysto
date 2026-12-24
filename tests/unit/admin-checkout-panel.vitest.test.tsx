@@ -56,3 +56,29 @@ it.each(['admin', 'professional'])('keeps an approved payment approved after its
   expect(await screen.findByText('Pago aprobado')).toBeTruthy()
   expect(screen.queryByText('Enlace vencido')).toBeNull()
 })
+
+it('does not confirm a payment when the provider handoff is incomplete', async () => {
+  fetcher.mockResolvedValueOnce(Response.json({ role: 'customer', checkouts: [] }))
+    .mockResolvedValueOnce(Response.json({ status: 'ready' }))
+  render(<PaymentPanel jobId={row.job_id} jobStatus="confirmed" role="customer" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Pagar con Mercado Pago' }))
+  await screen.findByRole('button', { name: 'Volver a consultar pagos' })
+  expect(screen.queryByText('El pago ya está registrado.')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Pagar/ })).toBeNull()
+})
+
+it('filters the whole list, includes later payments and distinguishes missing fees from zero', async () => {
+  const checkouts = Array.from({ length: 8 }, (_, i) => ({
+    ...row, id: String(i), status: i === 7 ? 'review' : 'approved',
+    observations: i === 7 ? [{ paymentId: '12345', status: 'review', providerFee: null, netReceived: null }] : []
+  }))
+  fetcher.mockResolvedValueOnce(Response.json({ role: 'admin', checkouts }))
+  render(<PaymentPanel role="admin" />)
+  const more = await screen.findByRole('button', { name: 'Ver más movimientos' })
+  expect(screen.getAllByRole('article')).toHaveLength(6)
+  fireEvent.click(more)
+  expect(screen.getAllByRole('article')).toHaveLength(8)
+  fireEvent.change(screen.getByLabelText('Filtrar por estado'), { target: { value: 'review' } })
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  expect(screen.getByText(/Cargos informados por Mercado Pago: Sin informar/)).toBeTruthy()
+})

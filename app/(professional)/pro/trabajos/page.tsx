@@ -1,29 +1,20 @@
 import { LiveProfessionalJobs } from '@/components/pro/live-professional'
-import { ButtonLink } from '@/components/ui/button'
+import { professionalToday } from '@/components/pro/professional-day'
 import { requirePageSession } from '@/lib/auth/session'
 import { listProfessionalJobsLive } from '@/lib/professional/live-model'
 
 export default async function Page({
   searchParams = Promise.resolve({})
 }: {
-  searchParams?: Promise<{ cursor?: string }>
+  searchParams?: Promise<{ cursor?: string; estado?: string }>
 }) {
-  const { cursor } = await searchParams
+  const { cursor, estado } = await searchParams
   const page = await listProfessionalJobsLive(await requirePageSession('professional'), {
-    pageSize: 25,
+    pageSize: 100,
     ...(cursor ? { cursor } : {})
   })
   return (
-    <div className="space-y-5">
-      <LiveProfessionalJobs jobs={page.items} />
-      {page.nextCursor ? (
-        <ButtonLink
-          variant="secondary"
-          href={`/pro/trabajos?cursor=${encodeURIComponent(page.nextCursor)}`}
-        >
-          Ver trabajos anteriores
-        </ButtonLink>
-      ) : null}
-    </div>
+    <LiveProfessionalJobs key={cursor ?? 'first'} jobs={page.items} today={professionalToday()}
+      initialFilter={estado} previousPage={Boolean(cursor)} nextCursor={page.nextCursor} />
   )
 }

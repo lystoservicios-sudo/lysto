@@ -16,8 +16,9 @@ describe('customer More hub', () => {
   })
   it('shows only actual pending actions with correct singular copy', () => {
     render(<CustomerMore profile={profile} pendingPayments={1} awaitingReplies={2} />)
-    expect(screen.getByText('1 pago para completar')).toBeTruthy()
-    expect(screen.getByText('2 consultas esperan tu respuesta')).toBeTruthy()
+    expect(screen.getByText('1 pago para completar').closest('a')?.getAttribute('href')).toBe('/app/pagos?estado=pendientes&pagina=1')
+    expect(screen.getByText('2 consultas esperan tu respuesta').closest('a')?.getAttribute('href')).toBe('/app/ayuda/consultas')
+    expect(document.querySelector('a[href="/app/ayuda"]')).toBeTruthy()
   })
   it('does not transform failed reads into a reassuring zero', () => {
     render(<CustomerMore profile={profile} pendingPayments={null} awaitingReplies={0} />)

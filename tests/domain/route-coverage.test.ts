@@ -138,7 +138,8 @@ test('admin screens cover quality payments matching and marketplace configuratio
     'Trabajos',
     'Profesionales',
     'Pagos',
-    'Matching',
+    'Asignaciones',
+    '/admin/matching',
     'Calidad',
     'Reportes'
   ]) {

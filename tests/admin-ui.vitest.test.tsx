@@ -10,7 +10,7 @@ import {
   matchesSearch
 } from '@/components/admin/admin-model'
 import { AdminWorkspace } from '@/components/admin/admin-ui'
-import { CatalogConsole, OperationsDashboard } from '@/components/admin/live-operations'
+import { CatalogConsole, LiveRecords, OperationsDashboard } from '@/components/admin/live-operations'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin/dashboard' }))
 afterEach(cleanup)
@@ -54,7 +54,12 @@ describe('administrative UI', () => {
   it('keeps every non-detail module discoverable', () => {
     expect(
       new Set(adminModules.flatMap((group) => group.items.map(([, route]) => route))).size
-    ).toBe(21)
+    ).toBe(24)
+    expect(canAccessAdminModule('calculadora', ['operations'])).toBe(true)
+    expect(canAccessAdminModule('calculadora', ['finance'])).toBe(true)
+    expect(canAccessAdminModule('profesionales/requisitos', ['operations'])).toBe(true)
+    expect(canAccessAdminModule('solicitudes/nueva', ['operations'])).toBe(false)
+    expect(canAccessAdminModule('solicitudes/nueva', ['operations', 'finance'])).toBe(true)
   })
 
   it('separates modules by operator permission', () => {
@@ -76,7 +81,7 @@ describe('administrative UI', () => {
       vi.setSystemTime(new Date('2026-10-16T15:00:00Z'))
       const upcoming = { ...queue.items[0], dueAt: '2026-10-16T13:30:00-03:00' }
       render(<OperationsDashboard queue={{ items: [upcoming], total: 1 }} />)
-      expect(screen.getByText('SLA vencido').parentElement?.querySelector('strong')?.textContent).toBe('0')
+      expect(screen.getByText('Plazo vencido').parentElement?.querySelector('strong')?.textContent).toBe('0')
       expect(screen.getByText(/vence .*13:30/)).toBeTruthy()
     } finally {
       vi.useRealTimers()
@@ -103,6 +108,41 @@ describe('administrative UI', () => {
       'cursor=next'
     )
     expect(screen.queryByText(/demo/i)).toBeNull()
+  })
+
+  it('orders urgent decisions, toggles a local filter and does not count all requests as unassigned work', () => {
+    const regular = { ...queue.items[0], entityType: 'job' as const, id: 'later', dueAt: null,
+      status: 'confirmed', nextAction: 'Seguir trabajo', priority: 'normal', assignedTo: 'assigned' }
+    render(<OperationsDashboard queue={{ total: 25, items: [regular, queue.items[0]] }} />)
+    expect(screen.getAllByRole('link', { name: 'Abrir' })[0].getAttribute('href')).toBe('/admin/solicitudes/' + queue.items[0].id)
+    expect(screen.getByText('Sin asignar').parentElement?.querySelector('strong')?.textContent).toBe('0')
+    const urgent = screen.getByRole('button', { name: /Prioridad alta/ })
+    fireEvent.click(urgent)
+    expect(screen.queryByText('Seguir trabajo')).toBeNull()
+    expect(screen.getByText('Asignar profesional')).toBeTruthy()
+    fireEvent.click(urgent)
+    expect(screen.getByText('Seguir trabajo')).toBeTruthy()
+  })
+
+  it('filters tools without empty categories and closes on a current-page link', () => {
+    render(<AdminWorkspace permissions={['owner']}><p>Contenido</p></AdminWorkspace>)
+    fireEvent.click(screen.getByRole('button', { name: /Todas las herramientas/ }))
+    fireEvent.change(screen.getByLabelText('Buscar herramienta'), { target: { value: 'calculadora' } })
+    expect(screen.getByRole('link', { name: 'Calculadora' }).getAttribute('href')).toBe('/admin/calculadora')
+    expect(screen.queryByRole('heading', { name: 'Calidad' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Buscar herramienta'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('link', { name: 'Inicio' }))
+    expect(screen.queryByLabelText('Buscar herramienta')).toBeNull()
+  })
+
+  it('shows visit dates and local status labels instead of leading with the full database id', () => {
+    const id = '97228e60-d7a2-48a0-a04d-ba4125a6592f'
+    render(<LiveRecords title="Trabajos" description="Visitas" rows={[{ id, status: 'technician_on_way',
+      scheduledDate: '2027-02-15', timeWindow: '10:00 – 12:00' }]} href={value => '/admin/trabajos/' + value} />)
+    expect(screen.getByText(/15\/02\/2027/)).toBeTruthy()
+    expect(screen.getByText('Técnico en camino')).toBeTruthy()
+    expect(screen.queryByText(id)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Abrir' }).getAttribute('href')).toBe('/admin/trabajos/' + id)
   })
 
   it('surfaces customer-submitted quotes in the existing admin requests inbox', () => {

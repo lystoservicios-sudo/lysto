@@ -12,6 +12,8 @@ export default async function Page({
   const queue = await listOperatorQueue(session, { pageSize: 25, cursor })
   return (
     <OperationsDashboard
+      report
+      paged={!!cursor}
       queue={queue}
       nextHref={
         queue.nextCursor

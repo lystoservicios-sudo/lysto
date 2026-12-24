@@ -32,6 +32,11 @@ const visit = {
 const paid = [{ jobId: job.id, extraId: null, status: 'approved' }]
 
 describe('customer services projection', () => {
+  it('keeps elapsed visits in follow-up without turning an approved payment into a new charge', () => {
+    const summary = buildCustomerServiceSummary({ request, job, quote, checkouts: paid, visit }, visit.endsAt)
+    expect(summary).toMatchObject({ phase: 'in_progress', statusLabel: 'Visita en seguimiento', visit: null, action: { label: 'Ver seguimiento' } })
+    expect(matchesCustomerServicesFilter(summary, 'scheduled')).toBe(false)
+  })
   it('describes an automatically assigned professional as confirmed, not personally accepted', () => {
     const summary = buildCustomerServiceSummary({
       request: { ...request, contractSource: 'automatic_customer_request' } as CustomerServiceRequestSource,

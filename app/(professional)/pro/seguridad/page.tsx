@@ -10,7 +10,9 @@ export default async function ProfessionalSecurityPage() {
   const ready = await session.client.rpc('professional_password_change_ready')
   if (ready.error) throw new ApiError('service_unavailable')
   if (!ready.data) redirect('/pro/onboarding')
-  return <ProPage title="Seguridad de la cuenta" description="Actualizá tu contraseña usando la clave provisoria actual o tu contraseña vigente." back={{ href: '/pro/perfil', label: 'Mi perfil' }}>
+  const approved = session.professionalStatus === 'approved' && session.professionalEligible
+  return <ProPage title="Seguridad de la cuenta" description="Actualizá tu contraseña usando la clave provisoria actual o tu contraseña vigente."
+    back={approved ? { href: '/pro/perfil', label: 'Mi perfil' } : { href: '/pro/dashboard', label: 'Inicio' }}>
     <ProfessionalPasswordForm />
   </ProPage>
 }

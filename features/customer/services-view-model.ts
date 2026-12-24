@@ -88,12 +88,17 @@ export function customerInitialPaymentState(
   return 'follow_up'
 }
 
+export function customerVisitTiming(visit: Pick<CustomerServiceVisit, 'startsAt' | 'endsAt'>, now: number) {
+  const start = Date.parse(visit.startsAt)
+  const end = Date.parse(visit.endsAt)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(now) || end <= start) return 'invalid'
+  return end <= now ? 'elapsed' : start <= now ? 'current' : 'upcoming'
+}
+
 export function buildCustomerServiceSummary(
   source: CustomerServiceProjectionSource,
-  _now: string
+  now: string
 ): CustomerServiceSummary {
-  // Kept aligned with the quote projector; accepted jobs do not expire with their quote.
-  void _now
   const { request, job, quote } = source
   const summary: CustomerServiceSummary = {
     id: `request:${source.request.id}`, requestId: source.request.id,
@@ -180,6 +185,16 @@ export function buildCustomerServiceSummary(
         ? 'Consultá el estado confirmado del pago. No vuelvas a pagar hasta que se confirme su estado.'
         : 'El profesional está confirmado. Revisá el pago para continuar.'
     } else if (source.visit) {
+      const timing = customerVisitTiming(source.visit, Date.parse(now))
+      if (timing === 'elapsed' || timing === 'invalid') {
+        summary.phase = 'in_progress'
+        summary.statusLabel = testPayment ? 'Visita de prueba' : 'Visita en seguimiento'
+        summary.description = timing === 'elapsed'
+          ? 'Ya pasó el horario previsto. Revisá el estado del servicio o pedí ayuda desde el detalle.'
+          : 'Consultá el detalle para verificar el horario de la visita.'
+        summary.action!.label = 'Ver seguimiento'
+        return summary
+      }
       summary.phase = 'scheduled'
       summary.statusLabel = testPayment ? 'Visita de prueba' : 'Visita confirmada'
       summary.visit = source.visit

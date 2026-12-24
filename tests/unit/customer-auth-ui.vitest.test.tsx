@@ -73,6 +73,7 @@ describe('customer account UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('ana@example.test')
+    expect(screen.getByLabelText('Contraseña')).toHaveProperty('type', 'password')
     expect((screen.getByLabelText('Contraseña') as HTMLInputElement).value).toBe('segura123')
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
   })
@@ -140,6 +141,8 @@ describe('customer account UI', () => {
     render(<RegistrationForm policy={policy} />)
     continueToAccess()
     fillAccessDetails()
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }))
+    expect(screen.getByLabelText('Contraseña')).toHaveProperty('type', 'text')
     fireEvent.click(screen.getByRole('button', { name: 'Crear mi cuenta' }))
 
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'No pudimos procesar la solicitud.')

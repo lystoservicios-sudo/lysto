@@ -27,6 +27,40 @@ function mountCalculator(canFinance = true) {
 }
 
 describe('pricing calculator gross split configuration', () => {
+  it('preselects the customer from the directory without asking the operator for an ID', async () => {
+    const customers = [{ id: '10000000-0000-4000-8000-000000000001', nickname: 'Cliente Prueba' }]
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/pricing/policy'
+      ? Response.json({ policy: defaultQuotePolicy, revision: 0 })
+      : Response.json({ quotes: [], jobs: [], offers: [] })))
+    render(<PricingCalculator customers={customers} initialCustomerId={customers[0].id} />)
+    const select = screen.getByLabelText('Cliente del presupuesto') as HTMLSelectElement
+    await waitFor(() => expect(select.matches(':disabled')).toBe(false))
+    expect(select.value).toBe(customers[0].id)
+    expect(select.selectedOptions[0].text).toContain('Cliente Prueba')
+    expect(screen.queryByRole('link', { name: 'Volver a precios' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Volver a solicitudes' })).toBeTruthy()
+  })
+  it('retries a failed pricing read before allowing any price change, without requesting offers for finance', async () => {
+    let attempts = 0
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/api/pricing/policy') return ++attempts === 1
+        ? Response.json({}, { status: 503 })
+        : Response.json({ policy: defaultQuotePolicy, revision: 1 })
+      return Response.json({ quotes: [], nextCursor: null })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    render(<PricingCalculator canFinance canOperations={false} />)
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+    expect(screen.queryByRole('button', { name: 'Guardar presupuesto' })).toBeNull()
+    expect(fetcher.mock.calls.some(([url]) => url === '/api/pricing/offers')).toBe(false)
+    fireEvent.click(screen.getByText('Tarifas y parámetros de la calculadora'))
+    fireEvent.change(screen.getByLabelText('Motivo y evidencia de la decisión financiera'), { target: { value: 'Motivo de prueba de tarifa' } })
+    const save = screen.getByRole('button', { name: 'Guardar configuración validada' })
+    expect(save.matches(':disabled')).toBe(true)
+    fireEvent.click(retry)
+    await waitFor(() => expect(save.matches(':disabled')).toBe(false))
+    expect(attempts).toBe(2)
+  })
   it('only sends the selected canonical address when calculating or saving a new quote', async () => {
     const writes: Array<Record<string, unknown>> = []
     const domain = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -134,9 +134,16 @@ export function ConnectedProfessionalSupport({ jobs, initialJobId, jobsUnavailab
     }
   }
 
+  const needsReply = (item: SupportCase) => item.status === 'waiting_professional' && answered[item.id] !== item.version
+  const awaiting = cases.filter(needsReply)
+  const ordered = [...awaiting, ...cases.filter(item => !needsReply(item))]
   return (
-    <ProPage title="Soporte" description="Consultá sobre una visita, un pago o tu cuenta.">
-      <div className="pro-two-col">
+    <ProPage title="Soporte" description="Consultá sobre una visita, un pago o tu cuenta."
+      back={{ href: '/pro/mas', label: 'Más' }}>
+      {cases.length > 0 && <a className="pro-case-jump" href="#consultas">
+        {awaiting.length ? awaiting.length === 1 ? 'Tenés una consulta para responder' : 'Tenés ' + awaiting.length + ' consultas para responder' : 'Ver mis consultas'}
+      </a>}
+      <div className="pro-two-col pro-support">
         <ProPanel title="Nueva consulta">
           <form onSubmit={submit} className="pro-stack">
             <label className="pro-field min-w-0">
@@ -165,7 +172,7 @@ export function ConnectedProfessionalSupport({ jobs, initialJobId, jobsUnavailab
             </label>
             <label className="pro-field">
               ¿Qué pasó?
-              <Textarea name="description" disabled={sending} required minLength={10} maxLength={3000} />
+              <Textarea name="description" disabled={sending} required minLength={10} maxLength={3000} placeholder="Describí el problema con al menos 10 caracteres." />
             </label>
             <Button type="submit" disabled={sending || jobId === 'unavailable'}>
               {sending ? 'Enviando…' : 'Crear consulta'}
@@ -174,19 +181,19 @@ export function ConnectedProfessionalSupport({ jobs, initialJobId, jobsUnavailab
             {message && <p role="status">{message}</p>}
           </form>
         </ProPanel>
-        <ProPanel title="Mis consultas">
+        <ProPanel id="consultas" title="Mis consultas">
           {loading && <p role="status">Actualizando consultas…</p>}
           {loadFailed && <p role="alert">No pudimos actualizar tus consultas.</p>}
           {!loading && <Button variant="secondary" onClick={() => void load()}>{loadFailed ? 'Reintentar' : 'Actualizar consultas'}</Button>}
-          {cases.map(item => (
-            <article key={item.id} className="grid gap-2 break-words border-b border-slate-100 py-3">
+          {ordered.map(item => (
+            <article key={item.id} data-reply={needsReply(item) || undefined} className="grid gap-2 break-words border-b border-slate-100 py-3">
               <strong>{supportCategories.find(c => c.value === item.category)?.label ?? 'Consulta'} · {teamSupportStatusLabels[item.status] ?? 'En seguimiento'}</strong>
               <p className="pro-muted">{item.description}</p>
               {item.events?.map(event => event.message && event.type !== 'opened' && event.message !== item.publicResolution &&
                 <p key={event.id}>{event.message}</p>)}
               {item.publicResolution && <p>{item.publicResolution}</p>}
               {answered[item.id] !== undefined && <p role="status">Respuesta enviada.</p>}
-              {item.status === 'waiting_professional' && answered[item.id] !== item.version &&
+              {needsReply(item) &&
                 <ProfessionalReply item={item} onSent={async () => {
                   setAnswered(previous => ({ ...previous, [item.id]: item.version }))
                   await load()

@@ -5,7 +5,7 @@ import './auth.css'
 
 export function AuthFrame({ eyebrow, title, description, children, variant = 'customer' }: { eyebrow?: string; title: string; description: string; children: ReactNode; variant?: 'customer' | 'staff' }) {
   const staff = variant === 'staff'
-  return <div className="auth-customer">
+  return <div className="auth-customer" data-staff={staff || undefined}>
     <a className="auth-skip-link" href="#auth-content">Saltar al formulario</a>
     <header className="auth-masthead">
       <div className="auth-masthead-inner">

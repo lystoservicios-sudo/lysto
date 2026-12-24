@@ -3,13 +3,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, CircleHelp, FileText, MapPin, Monitor, ReceiptText, UserRound, Wrench } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, ChevronRight, CircleHelp, FileText, MapPin, Monitor, ReceiptText, UserRound, Wrench } from 'lucide-react'
 import { useClientFocusedFlow } from '@/components/app-shell/client-flow-context'
 import { PaymentPanel } from '@/components/payments/payment-panel'
 import { QuoteBreakdown } from '@/components/pricing/quote-breakdown'
 import { acknowledgeCommand, recoverCommand } from '@/lib/jobs/recoverable-command'
 import { jobStatusLabels } from '@/lib/domain/job-status-labels'
-import { customerInitialPaymentState } from '@/features/customer/services-view-model'
+import { customerInitialPaymentState, customerVisitTiming } from '@/features/customer/services-view-model'
 import { isExpiredAutomaticRequest } from '@/lib/jobs/visit-address'
 import type { JobStatus } from '@/lib/domain/types'
 import type { ServiceQuote } from '@/lib/pricing/service-quote'
@@ -227,6 +227,7 @@ export function CustomerServiceDetail({ data, onReload, reloadError = '', reload
     {flow === 'extra' && extra ? <section className={styles.section}><h2>{extra.fault}</h2><p>{extra.description}</p><p className={styles.amount}>{money(extra.amount)}</p><p className={styles.muted}>El presupuesto original no cambia. Si aceptás, el pago de este adicional debe confirmarse antes de iniciar ese alcance.</p>{extra.status === 'proposed' && !terminal ? <div className={styles.inlineActions}>{(['accepted', 'rejected'] as const).map(decision => <button key={decision} disabled={blocked} className={decision === 'accepted' ? styles.primaryButton : styles.secondaryButton} onClick={() => void command('/api/jobs/extras', 'PATCH', `extra:${extra.id}`, { action: 'decide', extraId: extra.id, decision })}>{decision === 'accepted' ? 'Aceptar adicional' : 'Rechazar adicional'}</button>)}</div> : <p className={styles.muted}>La decisión de este adicional ya está registrada.</p>}</section> : null}
   </div>
 
+  const timing = data.visit ? customerVisitTiming(data.visit, Date.now()) : null
   let heroTitle = jobStatusLabels[status as JobStatus] ?? 'Servicio en seguimiento'
   let heroCopy = 'El estado se actualiza con la información registrada por Lysto.'
   let primaryFlow: Flow | null = null
@@ -250,22 +251,26 @@ export function CustomerServiceDetail({ data, onReload, reloadError = '', reload
   else if (status === 'pending_professional_acceptance') { heroTitle = 'Esperando al profesional'; heroCopy = 'Cuando acepte el servicio, vas a poder realizar el pago.' }
   else if (status === 'confirmed' && checkouts === null) { heroTitle = paymentError ? 'Consultá el estado del pago' : 'Consultando el pago'; heroCopy = paymentError || 'Verificamos el estado registrado antes de mostrar el próximo paso.'; if (paymentError) { primaryFlow = 'payments'; primaryLabel = 'Consultar pagos' } }
   else if (status === 'confirmed' && !paid) { heroTitle = paymentState === 'unknown' ? 'Pago por verificar' : initialCheckout?.status === 'review' ? 'Pago en revisión' : ['pending', 'in_process'].includes(initialCheckout?.status ?? '') ? 'Pago en proceso' : paymentState === 'follow_up' ? 'Pago con seguimiento' : 'Ya podés pagar'; heroCopy = paymentBlocked ? 'Consultá el estado de la operación. No vuelvas a pagar mientras se verifica.' : 'El profesional está confirmado. El pago se verifica con Mercado Pago.'; primaryFlow = 'payments'; primaryLabel = paymentBlocked ? 'Consultar pagos' : 'Pagar servicio'; attention = !paymentBlocked }
-  else if (status === 'confirmed' && paid && data.visit) { heroTitle = 'Visita confirmada'; heroCopy = datePart(data.visit.startsAt, { weekday: 'long', day: 'numeric', month: 'long' }) }
+  else if (status === 'confirmed' && paid && data.visit && timing !== 'invalid') {
+    heroTitle = timing === 'elapsed' ? 'Visita en seguimiento' : 'Visita confirmada'
+    heroCopy = datePart(data.visit.startsAt, { weekday: 'long', day: 'numeric', month: 'long' })
+  }
   else if (status === 'confirmed' && paid) { heroTitle = 'Pago confirmado'; heroCopy = 'No pudimos verificar los datos de la visita. Volvé a consultar el servicio o contactá a Lysto.' }
   else if (status === 'technician_on_way') { heroTitle = 'El profesional está en camino'; heroCopy = 'El profesional informó su salida. No hay ubicación en tiempo real disponible.' }
   else if (status === 'arrived') { heroTitle = 'El profesional llegó'; heroCopy = 'La llegada quedó registrada. El siguiente paso es la revisión del equipo.' }
   else if (status === 'onsite_diagnosis') { heroTitle = 'Revisando el equipo'; heroCopy = 'El profesional está preparando el diagnóstico presencial.' }
   else if (status === 'in_progress') { heroTitle = 'Trabajo en curso'; heroCopy = 'El profesional está realizando el alcance aprobado.' }
   else if (status === 'completed_pending_customer_confirmation') { heroTitle = 'Consultando el informe'; heroCopy = 'Todavía no pudimos mostrar el informe necesario para confirmar. Volvé a consultar.' }
-  const showVisit = !terminal && status === 'confirmed' && paid && Boolean(data.visit)
+  const showVisit = !terminal && status === 'confirmed' && paid && Boolean(data.visit) && timing !== 'invalid'
   return <div className={styles.detail} ref={root}>
     <Link className={styles.back} href="/app/trabajos"><ArrowLeft size={18} aria-hidden="true" />Servicios</Link>
     <header><h1 className={styles.pageTitle} ref={detailHeading} tabIndex={-1}>{title}</h1><p className={styles.subtitle}>{equipmentName || 'Equipo del servicio'} <span>· #{data.job.id.slice(0, 8)}</span></p></header>
     {reloadNotice}
     <section className={`${styles.hero} ${attention ? styles.attention : ''}`} id="agenda" tabIndex={-1}>
-      {attention ? <span className={styles.pill}>{canConfirm ? 'Pendiente de tu confirmación' : 'Requiere tu atención'}</span> : <span className={styles.status}><CheckCircle2 size={19} aria-hidden="true" />{status === 'completed' ? 'Confirmación registrada' : 'Seguimiento del servicio'}</span>}
+      {attention ? <span className={styles.pill}>{canConfirm ? 'Pendiente de tu confirmación' : 'Requiere tu atención'}</span> : <span className={styles.status}>{status === 'completed' ? <CheckCircle2 size={19} aria-hidden /> : showVisit ? <CalendarDays size={19} aria-hidden /> : <Clock3 size={19} aria-hidden />}{status === 'completed' ? 'Confirmación registrada' : 'Seguimiento del servicio'}</span>}
       <h2>{heroTitle}</h2><p>{heroCopy}</p>
       {showVisit && data.visit ? <p className={styles.visitTime}>{datePart(data.visit.startsAt, { hour: '2-digit', minute: '2-digit', hour12: false })} a {datePart(data.visit.endsAt, { hour: '2-digit', minute: '2-digit', hour12: false })}</p> : null}
+      {showVisit && timing === 'elapsed' ? <p className={styles.notice}>Ya pasó el horario previsto. Si el profesional no llegó, elegí «Ayuda con este servicio».</p> : null}
       {initialCheckout?.live_mode === false ? <p className={styles.notice}>Pago de prueba. No se realizó un cobro real.</p> : null}
       {paid && (!terminal || expiredContract) ? <p className={styles.paid}><CheckCircle2 size={18} aria-hidden="true" />Pago aprobado</p> : null}
       {attention && primaryFlow === 'payments' && data.savedQuote ? <p className={styles.amount}>{money(data.savedQuote.quote.total)}</p> : null}
@@ -287,6 +292,6 @@ export function CustomerServiceDetail({ data, onReload, reloadError = '', reload
       {status === 'warranty_claim' && <Link className={styles.actionRow} href="/app/ayuda/consultas">Mis consultas y reclamos<ChevronRight size={19} aria-hidden="true" /></Link>}
       <Link className={styles.actionRow} href={`/app/ayuda/nueva?jobId=${data.job.id}`}>Ayuda con este servicio<CircleHelp size={19} aria-hidden="true" /></Link>
     </section>
-    {canConfirm ? <p className={styles.muted}>Después de confirmar, podés dejar una valoración.</p> : showVisit ? <p className={styles.footnote}><CalendarDays size={17} aria-hidden="true" />Dejá libre el acceso al equipo.</p> : status === 'pending_assignment' || status === 'pending_professional_acceptance' ? <section className={styles.section}><h2>Qué sigue</h2><ol className={styles.nextSteps}><li>Lysto asigna un profesional.</li><li>Cuando acepta, se habilita el pago.</li><li>La visita se confirma con su fecha y horario.</li></ol></section> : null}
+    {canConfirm ? <p className={styles.muted}>Después de confirmar, podés dejar una valoración.</p> : showVisit && timing !== 'elapsed' ? <p className={styles.footnote}><CalendarDays size={17} aria-hidden="true" />Dejá libre el acceso al equipo.</p> : status === 'pending_assignment' || status === 'pending_professional_acceptance' ? <section className={styles.section}><h2>Qué sigue</h2><ol className={styles.nextSteps}>{status === 'pending_assignment' && <li>Lysto asigna un profesional.</li>}<li>Cuando acepta, se habilita el pago.</li><li>La visita se confirma con su fecha y horario.</li></ol></section> : null}
   </div>
 }

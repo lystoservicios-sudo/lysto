@@ -15,7 +15,8 @@ export default async function Page({
   return (
     <LiveRecords
       title="Equipos"
-      description="Equipos registrados visibles para operaciones."
+      description="Identificá un equipo por su nombre, marca o modelo."
+      firstHref={cursor ? '/admin/equipos' : undefined}
       rows={rows.items}
       total={rows.total}
       nextHref={

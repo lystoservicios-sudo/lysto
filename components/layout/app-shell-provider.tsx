@@ -78,7 +78,9 @@ export function AppShellProvider({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return
       if (event.key.toLowerCase() === 'b' && (event.ctrlKey || event.metaKey)) {
+        if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable=true]')) return
         event.preventDefault()
         toggleSidebar()
       }

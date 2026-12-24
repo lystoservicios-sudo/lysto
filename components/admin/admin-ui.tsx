@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
   type ButtonHTMLAttributes
@@ -44,6 +45,21 @@ export function AdminWorkspace({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const pathname = usePathname()
+  const toolsButton = useRef<HTMLButtonElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const tools = adminModules.map(group => ({
+    ...group,
+    items: group.items.filter(([label, route]) =>
+      canAccessAdminModule(route, permissions) && matchesSearch(query, [label, route]))
+  })).filter(group => group.items.length > 0)
+  function closeTools() {
+    setOpen(false)
+    setQuery('')
+    toolsButton.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (open) searchInput.current?.focus({ preventScroll: true })
+  }, [open])
   useEffect(() => {
     setOpen(false)
     setQuery('')
@@ -57,16 +73,16 @@ export function AdminWorkspace({
     >
       <div className="admin-workspace">
         <div className="adm-workspace-bar">
-          <span>
-            <span className="adm-live-dot" /> Consola operativa
-          </span>
+          <span>Consola operativa</span>
           <button
+            ref={toolsButton}
+            type="button"
             className="adm-button adm-button-quiet"
-            onClick={() => setOpen(!open)}
+            onClick={() => open ? closeTools() : setOpen(true)}
             aria-expanded={open}
             aria-controls="admin-tools"
           >
-            <LayoutGrid size={16} /> Todas las herramientas <ChevronDown size={15} />
+            <LayoutGrid size={17} aria-hidden /> <span>Todas las herramientas</span> <ChevronDown size={16} aria-hidden />
           </button>
         </div>
         {open && (
@@ -75,10 +91,7 @@ export function AdminWorkspace({
             aria-label="Todas las herramientas de administración"
             className="adm-panel adm-modules"
             onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setOpen(false)
-                document.querySelector<HTMLButtonElement>('[aria-controls="admin-tools"]')?.focus()
-              }
+              if (event.key === 'Escape') closeTools()
             }}
           >
             <div className="adm-panel-heading">
@@ -86,7 +99,7 @@ export function AdminWorkspace({
               <button
                 className="adm-icon-button"
                 aria-label="Cerrar herramientas"
-                onClick={() => setOpen(false)}
+                onClick={closeTools}
               >
                 <X size={20} />
               </button>
@@ -94,6 +107,8 @@ export function AdminWorkspace({
             <label className="adm-search">
               <Search size={18} />
               <input
+                type="search"
+                ref={searchInput}
                 aria-label="Buscar herramienta"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -101,14 +116,12 @@ export function AdminWorkspace({
               />
             </label>
             <div className="adm-module-grid">
-              {adminModules.map((group) => (
+              {tools.map((group) => (
                 <section key={group.group}>
                   <h3>{group.group}</h3>
-                  {group.items
-                    .filter(([, route]) => canAccessAdminModule(route, permissions))
-                    .filter(([label]) => matchesSearch(query, [label]))
-                    .map(([label, route]) => (
+                  {group.items.map(([label, route]) => (
                       <Link
+                        onClick={closeTools}
                         aria-current={pathname === `/admin/${route}` ? 'page' : undefined}
                         href={`/admin/${route}`}
                         key={route}
@@ -120,12 +133,7 @@ export function AdminWorkspace({
                 </section>
               ))}
             </div>
-            {adminModules.every((group) =>
-              group.items.every(
-                ([label, route]) =>
-                  !canAccessAdminModule(route, permissions) || !matchesSearch(query, [label])
-              )
-            ) && <p>No encontramos herramientas con ese nombre.</p>}
+            {!tools.length && <p role="status">No encontramos herramientas con ese nombre.</p>}
           </nav>
         )}
         {children}
@@ -136,7 +144,7 @@ export function AdminWorkspace({
 export function Header({
   title,
   description,
-  section = 'Operaciones',
+  section,
   action,
   back
 }: {
@@ -154,9 +162,9 @@ export function Header({
             <ArrowLeft size={15} />
             {back.label}
           </Link>
-        ) : (
+        ) : section && section !== title ? (
           <span className="adm-eyebrow">{section}</span>
-        )}
+        ) : null}
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -242,7 +250,7 @@ export function Badge({ value }: { value: string }) {
     ? 'red'
     : /pending|review|priority|warning|revisión|Abierta|Pendiente/i.test(value)
       ? 'amber'
-      : /approved|captured|completed$|connected$|Activa|Aprobada|Resuelta/i.test(value) &&
+      : /approved|captured|completed$|connected$|^Activ[ao]$|Aprobad[ao]|Resuelta/i.test(value) &&
           value !== 'not_connected'
         ? 'green'
         : 'blue'

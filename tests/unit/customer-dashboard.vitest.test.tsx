@@ -43,7 +43,9 @@ describe('customer home', () => {
     expect(screen.getByRole('link', { name: 'No enfría' }).getAttribute('href')).toBe('/app/solicitar/aire-acondicionado?problema=no_enfria')
     expect(screen.getByRole('link', { name: 'No calienta' }).getAttribute('href')).toBe('/app/solicitar/aire-acondicionado?problema=no_funciona_calor')
     expect(screen.getByRole('link', { name: 'No sé qué le pasa' }).getAttribute('href')).toBe('/app/solicitar/aire-acondicionado')
-    expect(screen.getByRole('link', { name: /¿Necesitás ayuda?/ }).getAttribute('href')).toBe('/app/mas')
+    expect(screen.getByRole('link', { name: /¿Necesitás ayuda?/ }).getAttribute('href')).toBe('/app/ayuda')
+    expect(screen.getByRole('link', { name: 'Pagos y comprobantes' }).getAttribute('href')).toBe('/app/pagos')
+    expect(screen.getByText(/40\.000/)).toBeTruthy()
     expect(screen.queryByText('Trabajo activo')).toBeNull()
   })
 

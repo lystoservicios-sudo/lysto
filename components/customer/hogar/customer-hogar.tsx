@@ -573,7 +573,7 @@ function CustomerHogarScreen({
     <div className={styles.hogar} aria-busy={busy}>
       <header className={styles.header}>
         <div>
-          {flow ? (
+          {flow && (
             <button
               type="button"
               className={styles.back}
@@ -583,23 +583,21 @@ function CustomerHogarScreen({
               <ArrowLeft size={18} aria-hidden />
               Volver a Hogar
             </button>
-          ) : (
-            <p className={styles.kicker}>Tus espacios, conectados</p>
           )}
           <h1 ref={headingRef} tabIndex={-1}>
             {title}
           </h1>
-          {!flow && <p className={styles.muted}>Un lugar para tus ambientes y tus equipos.</p>}
         </div>
         {!flow && home && (
           <button
             type="button"
             aria-label="Añadir otro hogar"
-            className={styles.iconButton}
+            className={styles.textButton}
             disabled={busy || newOperationBlocked}
             onClick={newHome}
           >
-            <Plus size={20} aria-hidden />
+            <Plus size={18} aria-hidden />
+            Otro hogar
           </button>
         )}
       </header>
@@ -741,24 +739,6 @@ function CustomerHogarScreen({
               <Pencil size={18} aria-hidden />
             </button>
           </section>
-          <div className={styles.features}>
-            <span>
-              {HOME_KIND_OPTIONS.find((k) => k.value === home.kind)?.label}
-              {home.kind === 'apartment' && home.building
-                ? ` · Edificio ${home.building === 'low' ? 'bajo' : 'alto'}`
-                : ''}
-            </span>
-            {home.features.balcony && <span>Balcón</span>}
-            {home.features.terrace && <span>Terraza</span>}
-            <span>
-              Ventanas{' '}
-              {home.features.windows === 'small'
-                ? 'pequeñas'
-                : home.features.windows === 'large'
-                  ? 'grandes'
-                  : 'mixtas'}
-            </span>
-          </div>
           <div className={styles.toolbar}>
             <div className={styles.floorPicker}>
               <Layers3 size={18} aria-hidden />
@@ -784,6 +764,25 @@ function CustomerHogarScreen({
                   ))}
               </select>
             </div>
+            {floor && (
+              <button
+                type="button"
+                className={styles.iconButton}
+                disabled={editingBlocked}
+                aria-label="Editar planta actual"
+                onClick={() => {
+                  if (editingBlocked) return
+                  clearFeedback()
+                  setFlow({
+                    type: 'floor',
+                    value: structuredClone(floor),
+                    existing: true
+                  })
+                }}
+              >
+                <Pencil size={16} aria-hidden />
+              </button>
+            )}
             <button type="button" className={styles.textButton}
               disabled={editingBlocked || !allRooms.length || home.placements.length >= 500} onClick={() => placeEquipment()}>
               <Plus size={16} aria-hidden />
@@ -816,25 +815,6 @@ function CustomerHogarScreen({
               <Plus size={16} aria-hidden />
               Plantas
             </button>
-            {floor && (
-              <button
-                type="button"
-                className={styles.iconButton}
-                disabled={editingBlocked}
-                aria-label="Editar planta actual"
-                onClick={() => {
-                  if (editingBlocked) return
-                  clearFeedback()
-                  setFlow({
-                    type: 'floor',
-                    value: structuredClone(floor),
-                    existing: true
-                  })
-                }}
-              >
-                <Pencil size={16} aria-hidden />
-              </button>
-            )}
           </div>
         </>
       )}
@@ -866,17 +846,13 @@ function CustomerHogarScreen({
               </div>
             ) : listOnly ? (
               <div className={styles.listPreview}>
-                <DoorOpen size={30} aria-hidden />
+                <DoorOpen size={20} aria-hidden />
                 <h2>
                   {flow?.type === 'room'
                     ? flow.value.name
                     : (placementRoom?.name ?? room?.name ?? floor.name)}
                 </h2>
-                <p>
-                  {gpuUnavailable
-                    ? 'La vista 3D no está disponible en este dispositivo. Todos los cambios se pueden hacer desde los controles.'
-                    : 'Vista de lista. Tus ambientes y equipos están abajo.'}
-                </p>
+                {gpuUnavailable && <p>La vista 3D no está disponible en este dispositivo. Podés hacer todos los cambios desde la lista.</p>}
                 {!gpuUnavailable && (
                   <button
                     type="button"
@@ -925,7 +901,7 @@ function CustomerHogarScreen({
           {addingRooms && listOnly && !flow && <div className={styles.additionList} role="group" aria-label="Ubicación del nuevo ambiente">
             {additionSlots.map(slot => <button type="button" key={slot.id} className={styles.secondary} disabled={editingBlocked} onClick={() => chooseRoomLocation(slot)}><Plus size={18} aria-hidden />{slot.label}</button>)}
           </div>}
-          {!flow && (
+          {!flow && !listOnly && (
             <p className={styles.sceneHint}>
               {addingRooms ? 'Los costados ocupados se ocultan para que los ambientes no se superpongan.' : room
                 ? 'Explorá el ambiente o añadí un aire en sus paredes.'
@@ -1270,6 +1246,24 @@ function CustomerHogarScreen({
       )}
       {home && !flow && (
         <footer className={styles.footer}>
+          <div className={styles.features}>
+            <span>
+              {HOME_KIND_OPTIONS.find((k) => k.value === home.kind)?.label}
+              {home.kind === 'apartment' && home.building
+                ? ` · Edificio ${home.building === 'low' ? 'bajo' : 'alto'}`
+                : ''}
+            </span>
+            {home.features.balcony && <span>Balcón</span>}
+            {home.features.terrace && <span>Terraza</span>}
+            <span>
+              Ventanas{' '}
+              {home.features.windows === 'small'
+                ? 'pequeñas'
+                : home.features.windows === 'large'
+                  ? 'grandes'
+                  : 'mixtas'}
+            </span>
+          </div>
           <Link href="/app/direcciones">Gestionar direcciones</Link>
           <button
             type="button"

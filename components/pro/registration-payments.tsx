@@ -136,18 +136,20 @@ export function RegistrationPayments({ state }: { state: RegistrationAccountStat
   const error = message || state.error
   return <section className={styles.root} data-mp-marketplace-page="checkout-pro" aria-label="Cuenta de cobro">
     <div className={styles.provider}>Mercado Pago</div>
-    <ol className={styles.steps} aria-label="Cómo vincular tu cuenta">
-      {[
-        ['Abrís Mercado Pago', 'Te redirigimos de forma segura.'],
-        ['Revisás los permisos', 'Autorizás la conexión con Lysto.'],
-        ['Volvés a Lysto', 'Verificamos la vinculación en esta misma sección.']
-      ].map(([title, detail], index) => <li key={title}><span className={styles.number} aria-hidden="true">{index + 1}</span><div><strong>{title}</strong><p>{detail}</p></div></li>)}
-    </ol>
-    <p className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><span>Lysto no te pide tu contraseña de Mercado Pago.</span></p>
     {state.loading ? <p className={styles.status} role="status"><LoaderCircle className={styles.spinner} size={20} aria-hidden="true" />Consultando tu conexión…</p>
       : testConnection ? <div className={styles.testConnection}><p role="status"><Link2 size={20} aria-hidden="true" />Conexión de prueba</p><p>Esta autorización es de prueba. No confirma cobros reales ni habilitación para trabajar.</p></div>
         : connected ? <div className={styles.connected}><p role="status"><CheckCircle2 size={20} aria-hidden="true" />Cuenta vinculada</p><p>Completaste la conexión de cobros. Esto no reemplaza la revisión de tu postulación.</p></div>
         : <p className={styles.status}><Link2 size={20} aria-hidden="true" />{error || unavailable ? 'Conexión sin verificar' : 'Todavía sin vincular'}</p>}
+    {!connected && <>
+      <ol className={styles.steps} aria-label="Cómo vincular tu cuenta">
+        {[
+          ['Abrís Mercado Pago', 'Te redirigimos de forma segura.'],
+          ['Revisás los permisos', 'Autorizás la conexión con Lysto.'],
+          ['Volvés a Lysto', 'Verificamos la vinculación en esta misma sección.']
+        ].map(([title, detail], index) => <li key={title}><span className={styles.number} aria-hidden="true">{index + 1}</span><div><strong>{title}</strong><p>{detail}</p></div></li>)}
+      </ol>
+      <p className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><span>Lysto no te pide tu contraseña de Mercado Pago.</span></p>
+    </>}
     {cancelled && !connected && !state.loading && <p className={styles.hint}>Cancelaste la vinculación. Tus datos siguen guardados y podés retomarla cuando quieras.</p>}
     {callbackFailed && !connected && !state.loading && <p role="alert" className={styles.error}>No pudimos confirmar la vinculación al volver de Mercado Pago. Volvé a consultar el estado y podés reintentar sin perder tu postulación.</p>}
     {unavailable && <p role="alert" className={styles.error}>La vinculación no está disponible en este momento. Podés volver a consultar sin perder tu postulación.</p>}

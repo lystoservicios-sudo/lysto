@@ -1,5 +1,4 @@
-.detail { --detail-ink:#0d1830; --detail-muted:#5d6c84; --detail-line:#e1e7f0; --detail-blue:#075cff; --detail-ice:#f0f5fd; display:flex; flex-direction:column; gap:24px; min-width:0; max-width:760px; margin-inline:auto; color:var(--detail-ink); padding:0 2px 28px; }
-:global(.client-app-shell):has(.detail) { --lysto-canvas:#fff; }
+.detail { --detail-ink:#102443; --detail-muted:#52657d; --detail-line:#dce5f0; --detail-blue:#075bea; --detail-ice:#eaf2ff; display:flex; flex-direction:column; gap:24px; min-width:0; max-width:760px; margin-inline:auto; color:var(--detail-ink); padding:0 2px 28px; }
 .detail button, .detail a { -webkit-tap-highlight-color:transparent; }
 .detail button { cursor:pointer; }
 .detail button:disabled { opacity:.55; cursor:not-allowed; }
@@ -62,3 +61,37 @@
 @media (hover:hover) { .heroAction:hover { background:#f2f6ff; } .actionRow:hover { background:#f8faff; } .primaryButton:hover { background:#004bd6; } .secondaryButton:hover { background:#e5efff; } }
 @media (min-width:720px) { .detail { gap:28px; } .hero { padding:26px; } .heroAction { max-width:420px; } .form { max-width:600px; } }
 @media (prefers-reduced-motion:reduce) { .heroAction, .actionRow, .primaryButton, .secondaryButton { transition:none; } .heroAction:active, .primaryButton:active, .secondaryButton:active { transform:none; } }
+
+.detail { gap: 16px; overflow-wrap: anywhere; }
+.pageTitle { font-size: clamp(1.625rem,4vw,2rem); font-weight: 750; }
+.hero { border-radius: 18px; padding: 20px; }
+.hero .visitTime { color: var(--detail-ink); }
+.hero .paid { color: #08765f; font-weight: 650; }
+.attention .paid { color: #fff; }
+.detail > :is(.actions, .form, .section) {
+  padding: 16px;
+  border-radius: 18px;
+  background: white;
+  border: 1px solid var(--detail-line);
+  box-shadow: 0 3px 12px #10244308;
+}
+.detail > .actions { padding-block: 2px; }
+.section h2 + p { margin-top: 8px; }
+.fact:last-child, .actionRow:last-child, .nextSteps li:last-child { border-bottom: 0; }
+.fact:last-child { padding-bottom: 0; }
+.factCopy { font-size: .9375rem; }
+.detail .actionRow { font-weight: 600; }
+.nextSteps li::before { background: var(--detail-ice); border: 0; font-weight: 650; }
+.detail :is(textarea, input, select) { font-size: 1rem; }
+.detail :is(.primaryButton, .secondaryButton, .heroAction) { border-radius: 12px; min-height: 48px; font-size: .9375rem; }
+@media (max-width: 480px) {
+  .detail :is(.primaryButton, .secondaryButton) { width: 100%; }
+  .detail > .section { padding: 16px; }
+}
+@media (min-width: 720px) {
+  .detail { gap: 20px; }
+  .detail > :is(.section, .form), .hero { padding: 24px; }
+  .detail > .actions { padding-inline: 24px; }
+  .facts { display: grid; grid-template-columns: repeat(2,minmax(0, 1fr)); gap: 8px 24px; }
+  .fact { padding: 10px 0; border-bottom: 0; }
+}

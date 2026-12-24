@@ -1,6 +1,7 @@
 'use client'
 
-import { PanelLeft } from 'lucide-react'
+import Image from 'next/image'
+import { LogOut, Menu, PanelLeft } from 'lucide-react'
 import { LogoutForm } from '@/components/auth/session-history'
 
 import { appRoleLabels, type AppRole } from './app-navigation-config'
@@ -21,7 +22,7 @@ export function AppTopbar({ role, identity }: { role: AppRole; identity?: Accoun
     : desktopOpen ? 'Contraer navegación' : 'Expandir navegación'
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200/80 bg-white px-4 md:px-6">
+    <header className="lysto-topbar">
       <button
         ref={triggerRef}
         type="button"
@@ -32,21 +33,19 @@ export function AppTopbar({ role, identity }: { role: AppRole; identity?: Accoun
         onClick={toggleSidebar}
         className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
       >
-        <PanelLeft aria-hidden="true" className="h-5 w-5" />
+        {isMobile ? <Menu aria-hidden="true" size={23} /> : <PanelLeft aria-hidden="true" size={20} />}
       </button>
 
-      <div className="h-6 w-px bg-slate-200" aria-hidden="true" />
+      <Image src="/images/brand/lysto-mark.svg" alt="" width={32} height={32} className="lysto-work-mark" />
 
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold text-slate-950">{appRoleLabels[role]}</p>
         <p className="truncate text-xs font-medium text-slate-500" title={identity?.email}>{identity?.name ?? 'Centro de servicio Lysto'}</p>
       </div>
 
-      {identity && <LogoutForm buttonClassName="min-h-11 rounded-xl px-3 text-sm font-bold text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-600" />}
-      <div className="hidden items-center gap-2 text-xs font-medium text-slate-500 xl:flex">
-        <span>Alternar menú</span>
-        <kbd className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 font-sans text-[0.6875rem] font-semibold text-slate-600">Ctrl B</kbd>
-      </div>
+      {identity && <LogoutForm className="lysto-logout" buttonClassName="lysto-logout-button">
+        <LogOut size={18} aria-hidden="true" /><span>Cerrar sesión</span>
+      </LogoutForm>}
     </header>
   )
 }

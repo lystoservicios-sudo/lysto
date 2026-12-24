@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, Clock3, ShieldCheck } from 'lucide-react'
+import { Check, CircleAlert, Clock3, ShieldCheck } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { paymentCurrency, paymentState } from '@/lib/customer-more/payments-model'
 import type { CustomerPaymentResult } from '@/lib/customer-more/payments'
@@ -88,17 +88,18 @@ export function PaymentReturn({ checkoutId, returnToken, initialResult }: {
   const unsettled = !result || ['creating', 'ready', 'pending', 'in_process'].includes(result.status) || (result.status === 'approved' && !confirmed)
   const title = confirmed ? 'Gracias, tu pago está confirmado'
     : result?.status === 'pending' || result?.status === 'in_process' ? 'Tu pago está pendiente'
+    : unsettled && error && !busy ? 'Falta confirmar tu pago'
     : unsettled ? 'Estamos verificando tu pago' : state?.label ?? 'Consultá el estado de tu pago'
   const description = confirmed
     ? result?.extraId ? 'El pago del adicional quedó registrado en tu trabajo.' : 'El pago de tu servicio quedó registrado. Podés seguir los próximos pasos desde tu trabajo.'
-    : unsettled ? 'Estamos consultando la confirmación de Mercado Pago. Si ya pagaste, no vuelvas a pagar.' : state?.description
-  const Icon = confirmed ? Check : Clock3
+    : unsettled ? 'Si ya pagaste, no vuelvas a pagar. Podés actualizar el estado desde acá.' : state?.description
+  const Icon = confirmed ? Check : error || !unsettled ? CircleAlert : Clock3
   const visit = result?.scheduledDate
     ? `${new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(result.scheduledDate))}${result.timeWindow ? ` · ${result.timeWindow}` : ''}`
     : 'A coordinar'
 
   return (
-    <section className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white" aria-busy={busy}>
+    <section className="lysto-payment-result mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white" aria-busy={busy}>
       <div className="px-6 pb-6 pt-8 text-center sm:px-8">
         <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${confirmed ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-lysto-blue'}`}>
           <Icon className="h-8 w-8" strokeWidth={2.5} aria-hidden="true" />
@@ -114,7 +115,7 @@ export function PaymentReturn({ checkoutId, returnToken, initialResult }: {
         <div className="mx-6 border-y border-slate-100 py-6 sm:mx-8">
           {!result.liveMode && <p className="mb-3 text-sm font-semibold text-amber-800">Pago de prueba</p>}
           <p className="text-center text-sm text-slate-500">{confirmed ? 'Importe pagado' : 'Importe del pago'}</p>
-          <p className="mt-1 text-center text-4xl font-bold tracking-tight text-slate-950">{paymentCurrency(result.amount)}</p>
+          <p className="lysto-payment-total mt-1 text-center text-4xl font-bold tracking-tight text-slate-950">{paymentCurrency(result.amount)}</p>
           <dl className="mt-6 space-y-4 text-sm">
             <Summary label={result.extraId ? 'Adicional contratado' : 'Servicio contratado'} value={result.extraLabel ?? result.service} />
             {result.extraId && <Summary label="Servicio" value={result.service} />}

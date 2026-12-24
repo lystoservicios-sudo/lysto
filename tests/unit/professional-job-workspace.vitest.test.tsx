@@ -96,8 +96,12 @@ describe('approved compact professional job workspace', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Enviar propuesta' })).toBeNull())
   })
   it('renders only real assigned service context and the next action', async () => {
+    data.visit = { startsAt: '2027-02-28T14:00:00Z', endsAt: '2027-02-28T16:00:00Z', addressLabel: 'Av. Ejemplo 123, Caballito', confirmed: true }
     await mount()
     expect(screen.getByText('Pago inicial aprobado')).toBeTruthy()
+    expect(screen.getByText(/11:00 a 13:00/)).toBeTruthy()
+    expect(screen.getByRole('tabpanel', { name: 'Detalle' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Cómo llegar' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Marcar en camino' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Trabajos' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByText('Aceptar trabajo')).toBeNull()
@@ -107,6 +111,7 @@ describe('approved compact professional job workspace', () => {
     context.initialPaymentStatus = 'pending'
     await mount()
     expect(screen.getByText('Esperando el pago del cliente')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Cómo llegar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Marcar en camino' })).toBeNull()
   })
   it('sends the canonical visit command and reloads confirmed state', async () => {

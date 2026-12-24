@@ -17,6 +17,8 @@ export default async function Page({
   const queue = await listOperatorQueue(session, { pageSize: 25, cursor })
   return (
     <OperationsDashboard
+      canCreate={session.permissions.includes('owner') || (session.permissions.includes('operations') && session.permissions.includes('finance'))}
+      paged={!!cursor}
       queue={queue}
       nextHref={
         queue.nextCursor

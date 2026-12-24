@@ -8,6 +8,7 @@ import {
   documentLabels
 } from '@/components/pro/connected-professional-onboarding'
 import { Button, Field, Header, Panel } from './admin-ui'
+import { adminLabel } from './admin-model'
 
 export function ConnectedProfessionalReview({
   initial,
@@ -220,7 +221,7 @@ export function ConnectedProfessionalReview({
           {review.eligible ? 'Documentación vigente' : 'Sin habilitación documental vigente'} ·{' '}
           {(review.readyForNewWork ?? review.eligible) ? 'Listo para recibir trabajos' : 'No recibe trabajos nuevos'}
         </p>
-        {review.readinessReasons && review.readinessReasons.length > 0 && <p>Falta: {review.readinessReasons.join(', ')}.</p>}
+        {review.readinessReasons && review.readinessReasons.length > 0 && <p>Falta: {review.readinessReasons.map(adminLabel).join(', ')}.</p>}
         {review.decisionReason && <p>Última resolución: {review.decisionReason}</p>}
       </Panel>
       {['form_started', 'rejected'].includes(application.status) &&
@@ -261,7 +262,7 @@ export function ConnectedProfessionalReview({
                 .map((id) => catalog.zones.find((item) => item.id === id)?.name ?? id)
                 .join(', ')
             ],
-            ['Herramientas', application.tools.join(', ')],
+            ['Herramientas', application.tools.map(adminLabel).join(', ')],
             [
               'Disponibilidad',
               application.availability
@@ -281,8 +282,8 @@ export function ConnectedProfessionalReview({
       </Panel>
       <Panel title="Trabajos vinculados">
         {jobs.length ? <ul>{jobs.map((job) => <li key={job.id} className="border-b py-2">
-          <a className="underline" href={`/admin/calculadora/trabajos/${job.id}`}>{job.id}</a>
-          {' · '}{job.status}{' · '}{new Date(job.created_at).toLocaleDateString('es-AR')}
+          <a className="adm-button adm-button-quiet" href={`/admin/calculadora/trabajos/${job.id}`}>Trabajo #{job.id.slice(0, 8)}</a>
+          {' · '}{adminLabel(job.status)}{' · '}{new Date(job.created_at).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}
         </li>)}</ul> : <p>Todavía no tiene trabajos vinculados.</p>}
       </Panel>
       <Panel title="Requisitos vigentes">
@@ -303,7 +304,7 @@ export function ConnectedProfessionalReview({
               <p>
                 Experiencia mínima: {policy.minExperience} años. Matrícula:{' '}
                 {policy.requiresLicense ? 'Obligatoria' : 'No requerida'}. Herramientas:{' '}
-                {policy.requiredTools.join(', ') || 'Sin requisito específico'}.
+                {policy.requiredTools.map(adminLabel).join(', ') || 'Sin requisito específico'}.
               </p>
             </div>
           ))

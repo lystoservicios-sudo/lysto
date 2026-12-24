@@ -16,7 +16,7 @@ export function ProfessionalRouteShell({
   if (!compactDetailPath.test(pathname ?? '')) return standard
 
   return (
-    <div className="min-h-svh min-w-0 bg-white">
+    <div className="min-h-svh min-w-0 bg-[#f4f7fc]">
       <a
         href="#main-content"
         className="lysto-skip-link fixed left-4 top-4 z-[60] -translate-y-24 rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white transition-transform duration-150 focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"

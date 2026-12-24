@@ -1,6 +1,6 @@
 import {
-  AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronRight,
-  Clock3, FileClock, LifeBuoy, ShieldCheck, UserRound, Wrench
+  AlertCircle, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
+  Clock3, FileClock, LifeBuoy, ReceiptText, ShieldCheck, UserRound, Wrench
 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -9,6 +9,8 @@ import type { CustomerHomeViewModel, HomeActivityItem } from '@/features/custome
 import { HomeSetupInvite } from './home-setup-invite'
 import { HomeIssueCarousel } from './home-issue-carousel'
 import styles from './customer-home.module.css'
+
+const currency = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' })
 
 const activityIcons = {
   decision: AlertCircle, visit: CalendarDays, progress: Clock3,
@@ -40,14 +42,28 @@ function ActivityItem({ item, primary = false }: { item: HomeActivityItem; prima
 
   const quoteDecision = item.kind === 'decision' && item.id.startsWith('quote:') && !item.additionalActions?.length
   const title = quoteDecision ? 'Presupuesto listo' : item.title
+  if (!primary && item.kind === 'decision' && item.action && !item.additionalActions?.length) {
+    return <Link href={item.action.href} className={styles.pendingLink}>
+      <Icon aria-hidden size={19} />
+      <span className={styles.pendingCopy}>
+        <strong>{title}</strong>
+        {item.subject && item.subject !== item.title && <span>{item.subject}</span>}
+        {quoteDecision && item.quoteTotal != null && <span>{currency.format(item.quoteTotal)}</span>}
+        {['Pago en seguimiento', 'Reserva vencida', 'Servicio para revisar'].includes(item.eyebrow) && <span>{item.description}</span>}
+        <span className={styles.pendingLabel}>{item.action.label}</span>
+      </span>
+      <ChevronRight aria-hidden size={18} className={styles.chevron} />
+    </Link>
+  }
   return (
       <article className={primary ? `${styles.activity} ${styles.primaryActivity}` : styles.activity} data-kind={item.kind}>
         <div className={styles.status}>
-          {!primary ? <Icon aria-hidden="true" size={16} strokeWidth={1.8} /> : null}
-          <span>{primary && item.kind === 'decision' ? 'Requiere tu atención' : item.eyebrow}</span>
+          <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
+          <span>{item.eyebrow}</span>
         </div>
         <h3 className={styles.activityTitle}>{title}</h3>
         {item.subject && item.subject !== item.title ? <p className={styles.subject}>{item.subject}</p> : null}
+        {quoteDecision && item.quoteTotal != null && <p className={styles.quoteAmount}>{currency.format(item.quoteTotal)}</p>}
         {!visit && !quoteDecision ? <p className={styles.description}>{item.description}</p> : null}
         {visit ? (
           <div className={styles.visit}>
@@ -84,12 +100,18 @@ function ActivityItem({ item, primary = false }: { item: HomeActivityItem; prima
 export function CustomerHome({ model }: { model: CustomerHomeViewModel }) {
   const activity = model.activity.filter(item => item.id !== `maintenance:${model.household?.maintenanceId}`)
   const [primary, ...remaining] = activity
+  const firstVisit = primary?.kind !== 'visit' ? remaining.find(item => item.kind === 'visit') : undefined
+  const visible = remaining.filter(item => item.kind === 'decision' || item === firstVisit)
+  const others = remaining.filter(item => item.kind !== 'decision' && item !== firstVisit)
   const serviceDate = model.lastService?.completedAt ? new Intl.DateTimeFormat('es-AR', {
     timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'short'
   }).format(new Date(model.lastService.completedAt)).replace('.', '') : null
   return (
     <div className={styles.home}>
-      <h1 className={styles.pageTitle}>Inicio</h1>
+      <header className={styles.welcome}>
+        <h1 className={styles.pageTitle}>Inicio</h1>
+        <Link href="/app/pagos" className={styles.quickPayment}><ReceiptText size={17} aria-hidden />Pagos y comprobantes</Link>
+      </header>
       {model.unavailableSections.length ? (
         <div role="status" className={styles.notice}>
           <AlertCircle aria-hidden="true" size={18} />
@@ -98,19 +120,23 @@ export function CustomerHome({ model }: { model: CustomerHomeViewModel }) {
         </div>
       ) : null}
       {primary ? (
-        <section aria-label="Lo importante ahora">
+        <section aria-label="Lo importante ahora" className={styles.priorities}>
           <ActivityItem item={primary} primary />
-          {remaining.length ? (
+          {visible.length ? (
             <ol className={styles.activityList} aria-label="Otras novedades y acciones pendientes">
-              {remaining.map(item => <li key={item.id}><ActivityItem item={item} /></li>)}
+              {visible.map(item => <li key={item.id}><ActivityItem item={item} /></li>)}
             </ol>
           ) : null}
+          {others.length > 0 && <details className={styles.moreUpdates}>
+            <summary>Otras novedades ({others.length})<ChevronDown aria-hidden size={18} /></summary>
+            {others.map(item => <ActivityItem key={item.id} item={item} />)}
+          </details>}
           {model.hiddenActivityCount > 0 ? <Link href="/app/trabajos" className={styles.moreLink}>Ver más actividad<ChevronRight aria-hidden="true" size={16} /></Link> : null}
         </section>
       ) : null}
-      <section aria-labelledby="home-services-title">
+      <section className={styles.shortcuts} aria-labelledby="home-services-title">
         <h2 id="home-services-title" className={styles.sectionTitle}>¿Qué necesitás?</h2>
-        <p className={styles.sectionDescription}>Elegí el problema de tu aire</p>
+        <p className={styles.sectionDescription}>Elegí un problema o servicio para tu aire.</p>
         <HomeIssueCarousel />
         <Link href={model.service.href} className={styles.orientationLink}>No sé qué le pasa<ChevronRight aria-hidden="true" size={20} /></Link>
       </section>
@@ -149,11 +175,11 @@ export function CustomerHome({ model }: { model: CustomerHomeViewModel }) {
           ) : <p className={styles.emptyDescription}>Tus solicitudes y el seguimiento de cada servicio, en un solo lugar.</p>}
         </section>
       </div>
-      <Link href="/app/mas" className={styles.helpLink}>
+      <Link href="/app/ayuda" className={styles.helpLink}>
         <LifeBuoy aria-hidden="true" size={27} strokeWidth={1.65} className={styles.helpIcon} />
         <span className={styles.completedCopy}>
           <span className={styles.rowTitle}>¿Necesitás ayuda?</span>
-          <span className={styles.rowDescription}>Ayuda, pagos y garantías</span>
+          <span className={styles.rowDescription}>Abrí una consulta o revisá las respuestas.</span>
         </span>
         <ChevronRight aria-hidden="true" size={18} className={styles.chevron} />
       </Link>

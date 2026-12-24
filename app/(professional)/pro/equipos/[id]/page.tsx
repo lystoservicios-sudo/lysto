@@ -10,7 +10,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <ProPage
       title={item.equipment.nickname}
-      description="Ficha e historial visibles por tu asignación vigente."
+      description="Datos del equipo y registro de visitas anteriores."
+      back={{ href: '/pro/trabajos', label: 'Mis trabajos' }}
     >
       <div className="pro-two-col">
         <ProPanel title="Equipo">
@@ -30,12 +31,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </ProPanel>
         <ProPanel title="Historial técnico">
           {item.history.map((record) => (
-            <article key={record.id} className="border-b border-slate-100 py-3">
-              <strong>{new Date(record.created_at).toLocaleDateString('es-AR')}</strong>
+            <article key={record.id} className="pro-history-entry">
+              <strong>{new Date(record.created_at).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'long' })}</strong>
               <p className="pro-muted">
                 {record.real_diagnosis ?? record.reported_problem ?? 'Sin diagnóstico publicado'}
               </p>
-              <p className="pro-muted">{record.work_done ?? 'Sin trabajo registrado'}</p>
+              <p>{record.work_done ?? 'Sin trabajo registrado'}</p>
             </article>
           ))}
           {!item.history.length ? (

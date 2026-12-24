@@ -33,6 +33,21 @@ describe('customer home selector', () => {
     nextStep: 'Consultar servicio', createdAt: now, visit: null, visitState: 'ready' as const,
     contractSource: 'automatic_customer_request', requestStatus: 'pending_payment' as const }
 
+  it('prioritizes the nearest real visit over a newer booking without labelling a past window as upcoming', () => {
+    const jobs = [11, 28, 26, 24, 22, 20, 18, 13].map(day => ({
+      ...autoJob, id: 'visit-' + day, requestId: 'order-' + day,
+      requestStatus: 'payment_approved' as const,
+      visit: { startsAt: `2026-10-${day}T15:00:00Z`, endsAt: `2026-10-${day}T17:00:00Z`,
+        timezone: 'America/Argentina/Buenos_Aires' as const, professionalName: 'Ana' }
+    }))
+    const payments = jobs.map(job => ({ jobId: job.id, extraId: null, status: 'approved' }))
+    const model = buildCustomerHomeViewModel(source({ jobs: ready(jobs), checkouts: ready(payments) }))
+    expect(model.activity[0].startsAt).toBe('2026-10-13T15:00:00Z')
+    const past = buildCustomerHomeViewModel(source({ jobs: ready(jobs.slice(0, 1)), checkouts: ready(payments) }))
+    expect(past.activity[0].eyebrow).not.toBe('Próxima visita')
+    expect(past.activity[0].action?.href).toBe('/app/trabajos/visit-11')
+  })
+
   it('does not attribute automatic confirmation to an individual technician decision', () => {
     const model = buildCustomerHomeViewModel(source({ jobs: ready([autoJob]) }))
     expect(model.activity[0].title).toBe('El profesional está confirmado')

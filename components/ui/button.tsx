@@ -13,15 +13,15 @@ const variants: Record<Variant, string> = {
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3 text-sm',
-  md: 'h-11 px-5 text-sm',
-  lg: 'h-12 px-6 text-base'
+  sm: 'min-h-11 px-3 py-2 text-sm',
+  md: 'min-h-11 px-4 py-2.5 text-sm',
+  lg: 'min-h-12 px-5 py-3 text-base'
 }
 
 export function Button({ className, variant = 'primary', size = 'md', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
-  return <button className={cn('inline-flex items-center justify-center rounded-2xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-50', variants[variant], sizes[size], className)} {...props} />
+  return <button className={cn('lysto-action inline-flex items-center justify-center gap-2 rounded-xl text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50', variants[variant], sizes[size], className)} {...props} />
 }
 
 export function ButtonLink({ className, variant = 'primary', size = 'md', href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; variant?: Variant; size?: Size; children: ReactNode }) {
-  return <Link href={href} className={cn('inline-flex items-center justify-center rounded-2xl font-semibold transition', variants[variant], sizes[size], className)} {...props}>{children}</Link>
+  return <Link href={href} className={cn('lysto-action inline-flex items-center justify-center gap-2 rounded-xl text-center font-semibold transition-colors', variants[variant], sizes[size], className)} {...props}>{children}</Link>
 }

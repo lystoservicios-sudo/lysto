@@ -1,60 +1,51 @@
 'use client'
 
 import Image from 'next/image'
-
-import { useMemo, useState } from 'react'
-import { CalendarDays, CreditCard, LifeBuoy, UserRound, Wrench } from 'lucide-react'
-
+import Link from 'next/link'
+import { useMemo, useRef, useState } from 'react'
+import { ArrowRight, CalendarDays, Camera, CheckCircle2, ChevronRight, ClipboardList, Clock3,
+  CreditCard, LifeBuoy, MapPin, ShieldCheck, Star, Wrench } from 'lucide-react'
 import { CountTabs } from '@/components/customer/count-tabs'
 import { EmptyState } from '@/components/customer/states'
-import { ButtonLink } from '@/components/ui/button'
+import { Button, ButtonLink } from '@/components/ui/button'
 import type { ProfessionalLiveJob } from '@/lib/professional/live-model'
-import { isExpiredAutomaticRequest } from '@/lib/jobs/visit-address'
 import { ProFacts, ProPage, ProPanel, ProSearch, ProShortcut } from './pro-ui'
+import { searchMatches } from './pro-model'
+import { dateLabel, dayLabel, isPastHold, isTemporary, orderVisits, professionalToday, visitGroup, visitHeading, visitInfo } from './professional-day'
+import { useRegistrationAccount } from './registration-payments'
 
-const finished = new Set([
-  'completed',
-  'cancelled_by_customer',
-  'cancelled_by_professional',
-  'cancelled_by_admin'
-])
-const confirmation = new Set([
-  'waiting_customer_approval',
-  'completed_pending_customer_confirmation'
-])
-const money = (value: number) =>
-  value.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
-function group(job: ProfessionalLiveJob) {
-  if (isExpiredAutomaticRequest({ contractSource: job.contractSource, status: job.requestStatus })) return 'finished'
-  const status = job.status
-  return finished.has(status) ? 'finished' : confirmation.has(status) ? 'closing' : 'active'
+const money = (value: number) => value.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })
+const statuses: Record<string, string> = {
+  invited: 'Invitado', form_started: 'En preparación', form_submitted: 'Enviado a revisión', under_review: 'En revisión',
+  rejected: 'Requiere correcciones', approved: 'Aprobado', suspended: 'Suspendido', inactive: 'Inactivo'
 }
 
-function LiveVisit({ job }: { job: ProfessionalLiveJob }) {
-  const hold = job.contractSource === 'automatic_customer_request' && job.requestStatus === 'pending_payment' && job.status === 'confirmed'
+function LiveVisit({ job, today, featured = false }: { job: ProfessionalLiveJob; today: string; featured?: boolean }) {
+  const { status, next } = visitInfo(job, today)
+  const visitDate = !job.scheduledDate ? 'Fecha por confirmar' : featured && job.scheduledDate === today ? 'Hoy' : dateLabel(job.scheduledDate)
+  const group = visitGroup(job, today)
+  const tone = group === 'finished' ? 'neutral' : isTemporary(job) || group === 'closing' || job.status === 'pending_professional_acceptance'
+    ? 'waiting' : job.status === 'in_progress' ? 'positive' : 'info'
   return (
-    <article className="pro-visit">
+    <article className="pro-visit" data-featured={featured || undefined}>
       <div className="pro-visit-top">
-        <span className="pro-visit-date">
-          <CalendarDays size={17} aria-hidden="true" />
-          {job.scheduledDate ? new Date(job.scheduledDate).toLocaleDateString('es-AR', { timeZone: 'UTC' }) : 'Fecha por confirmar'} · {job.timeWindow}
-        </span>
-        <strong>{hold ? 'Reserva temporal' : job.statusLabel}</strong>
+        {featured && <span className="pro-highlight">{visitHeading(job, today)}</span>}
+        <span className="pro-status" data-tone={tone}>{status}</span>
       </div>
-      <div className="pro-visit-body">
-        <div className="pro-visit-main">
-          <h2>{job.issueLabel}</h2>
-          <p className="pro-muted mt-3">{job.address}</p>
-        </div>
-        <div className="pro-visit-amount">
-          <span className="pro-muted">Importe final</span>
-          <strong>{job.finalAmount === null ? 'Por confirmar' : money(job.finalAmount)}</strong>
-        </div>
+      <h2>{job.issueLabel}</h2>
+      <div className="pro-when">
+        <span><CalendarDays size={17} aria-hidden="true" />{!featured && job.scheduledDate === today ? 'Hoy · ' : ''}{visitDate}</span>
+        <span><Clock3 size={17} aria-hidden="true" />{job.timeWindow}</span>
       </div>
+      <p className="pro-where"><MapPin size={18} aria-hidden="true" />{job.address}</p>
+      {next && <p className="pro-next">{next}</p>}
       <div className="pro-visit-footer">
-        <span className="pro-muted">{hold ? 'Falta confirmar el pago del cliente.' : 'Estado registrado por Lysto'}</span>
-        <ButtonLink href={`/pro/trabajos/${job.id}`} variant="secondary">
-          Abrir trabajo
+        {job.finalAmount !== null && <div>
+          <span className="pro-muted">{job.status === 'completed' ? 'Importe final' : 'Importe'}</span>
+          <strong>{money(job.finalAmount)}</strong>
+        </div>}
+        <ButtonLink href={'/pro/trabajos/' + job.id} variant={featured ? 'primary' : 'secondary'}>
+          Abrir trabajo <ArrowRight size={17} aria-hidden="true" />
         </ButtonLink>
       </div>
     </article>
@@ -62,131 +53,159 @@ function LiveVisit({ job }: { job: ProfessionalLiveJob }) {
 }
 
 export function LiveProfessionalDashboard({
-  name,
-  rating,
-  jobs,
-  pending = false,
-  canChangePassword = false
+  name, rating, jobs, today = professionalToday(), pending = false, canChangePassword = false, hasOlderJobs = false, connection
 }: {
   name: string
   rating: number | null
   jobs: ProfessionalLiveJob[]
+  today?: string
   pending?: boolean
   canChangePassword?: boolean
+  hasOlderJobs?: boolean
+  connection?: 'actualizada' | 'cancelada'
 }) {
-  if (pending) return <ProPage title={`Hola, ${name}`} description="Tu espacio profesional está en revisión.">
-    <ProPanel title="Revisión pendiente">
-      <p>Ya podés ingresar a tu panel. Administración revisará la documentación antes de habilitarte para recibir trabajos.</p>
-      <ButtonLink href="/pro/onboarding" variant="secondary">Continuar mi perfil</ButtonLink>
-      {canChangePassword && <ButtonLink href="/pro/seguridad" className="mt-3" variant="secondary">Cambiar contraseña</ButtonLink>}
+  const greeting = name?.trim() ? 'Hola, ' + name.trim() : 'Tu jornada'
+  const paymentNotice = connection && <div role="status" className="pro-return">
+    <CreditCard size={20} aria-hidden="true" />
+    <p>{connection === 'cancelada' ? 'Si cancelaste la vinculación, podés retomarla desde tu cuenta de cobro.'
+      : 'Revisá tu cuenta de cobro para confirmar si Mercado Pago quedó vinculado.'}</p>
+    <Link href={pending ? '/pro/onboarding' : '/pro/mercadopago'}>{pending ? 'Revisar postulación' : 'Verificar cuenta'} <ChevronRight size={16} aria-hidden="true" /></Link>
+  </div>
+  if (pending) return <ProPage title={greeting} description="Consultá el estado de tu alta profesional.">
+    {paymentNotice}
+    <ProPanel title="Revisión pendiente" className="pro-pending">
+      <p className="pro-muted">Revisá tu documentación y las correcciones que te pidió Lysto. Podrás recibir trabajos cuando tu perfil esté habilitado.</p>
+      <ButtonLink href="/pro/onboarding">Continuar mi perfil <ArrowRight size={18} aria-hidden="true" /></ButtonLink>
+      {canChangePassword && <ButtonLink href="/pro/seguridad" variant="secondary">Cambiar contraseña</ButtonLink>}
     </ProPanel>
   </ProPage>
-  const active = jobs.filter((job) => group(job) === 'active')
+  const active = jobs.filter(job => visitGroup(job, today) === 'active').sort((a, b) => orderVisits(a, b, today))
+  const awaiting = jobs.filter(job => visitGroup(job, today) === 'closing')
+  const highlighted = active[0] ?? awaiting[0]
+  const rest = active.slice(1, 3)
+  const date = dayLabel(today)
   return (
-    <ProPage title={`Hola, ${name}`} description="Tu jornada y tus operaciones confirmadas.">
-      <div className="pro-summary-strip">
-        <div>
-          <span className="pro-icon">
-            <Wrench size={20} />
-          </span>
-          <div>
-            <strong>{active.length}</strong>
-            <span className="pro-muted">Trabajos activos</span>
-          </div>
-        </div>
-        <div>
-          <span className="pro-icon">
-            <UserRound size={20} />
-          </span>
-          <div>
-            <strong>{rating?.toFixed(1) ?? '—'}</strong>
-            <span className="pro-muted">Calificación</span>
-          </div>
-        </div>
-      </div>
+    <ProPage title={greeting} description={date.charAt(0).toUpperCase() + date.slice(1)}>
+      {paymentNotice}
       <div className="pro-two-col">
         <div className="pro-stack">
-          {active[0] ? (
-            <LiveVisit job={active[0]} />
+          {highlighted ? (
+            <LiveVisit job={highlighted} today={today} featured />
           ) : (
-            <EmptyState
-              title="Sin visitas activas"
-              description="Las propuestas pendientes aparecen en Presupuestos."
-              action={<ButtonLink href="/pro/presupuestos">Ver propuestas</ButtonLink>}
-            />
+            <div className="pro-empty-day">
+              <CalendarDays size={28} aria-hidden="true" />
+              <h2>Sin visitas activas</h2>
+              <p className="pro-muted">Revisá si tenés propuestas para responder.</p>
+              <ButtonLink href="/pro/solicitudes">Ver propuestas <ArrowRight size={17} aria-hidden="true" /></ButtonLink>
+              {jobs.length > 0 && <ButtonLink href="/pro/trabajos?estado=finished" variant="secondary">Ver historial</ButtonLink>}
+            </div>
           )}
+          {rest.length > 0 && <ProPanel title="Otros trabajos">
+            {rest.map(job => <Link key={job.id} href={'/pro/trabajos/' + job.id} className="pro-compact-job">
+              <span className="pro-compact-date">{job.scheduledDate ? dateLabel(job.scheduledDate) : 'A coordinar'}</span>
+              <span><strong>{job.issueLabel}</strong><small>{visitInfo(job, today).status} · {job.timeWindow}</small></span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>)}
+          </ProPanel>}
         </div>
-        <ProPanel title="A mano">
-          <ProShortcut
-            href="/pro/pagos"
-            title="Mis cobros"
-            description="Estados e importes confirmados."
-            icon={CreditCard}
-          />
-          <ProShortcut
-            href="/pro/soporte"
-            title="Soporte"
-            description="Crear y seguir consultas."
-            icon={LifeBuoy}
-          />
-        </ProPanel>
+        <div className="pro-stack">
+          <div className="pro-summary-strip">
+            <Link href="/pro/trabajos">
+              <Wrench size={18} aria-hidden="true" /><strong>{active.length}</strong>
+              <span>Trabajos activos</span>
+            </Link>
+            <Link href="/pro/perfil">
+              <Star size={18} aria-hidden="true" /><strong>{rating?.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) ?? '—'}</strong>
+              <span>{rating === null ? 'Sin calificaciones' : 'Calificación'}</span>
+            </Link>
+          </div>
+          {hasOlderJobs && <p className="pro-muted">Resumen de los últimos {jobs.length} trabajos. Consultá la agenda para ver todas las visitas previstas.</p>}
+          <ProPanel title="Organizá tu jornada">
+            {awaiting.length > 0 && <ProShortcut href="/pro/trabajos?estado=closing" title="Por confirmar"
+              description={awaiting.length === 1 ? 'Un servicio espera respuesta del cliente.' : awaiting.length + ' servicios esperan respuesta del cliente.'} icon={CheckCircle2} />}
+            <ProShortcut href="/pro/agenda" title="Mi agenda" description="Fechas y reservas de los próximos 31 días." icon={CalendarDays} />
+            <ProShortcut href="/pro/solicitudes" title="Propuestas" description="Revisá las solicitudes que recibiste." icon={ClipboardList} />
+            <ProShortcut href="/pro/soporte" title="Soporte" description="Creá una consulta o revisá las respuestas." icon={LifeBuoy} />
+          </ProPanel>
+        </div>
       </div>
     </ProPage>
   )
 }
 
-export function LiveProfessionalJobs({ jobs }: { jobs: ProfessionalLiveJob[] }) {
-  const [filter, setFilter] = useState('active'),
-    [query, setQuery] = useState('')
-  const visible = useMemo(
-    () =>
-      jobs.filter(
-        (job) =>
-          group(job) === filter &&
-          `${job.issueLabel} ${job.address} ${job.id}`.toLowerCase().includes(query.toLowerCase())
-      ),
-    [filter, jobs, query]
-  )
-  const tabs = (['active', 'closing', 'finished'] as const).map((id) => ({
-    id,
-    label: id === 'active' ? 'Activos' : id === 'closing' ? 'Por confirmar' : 'Finalizados',
-    count: jobs.filter((job) => group(job) === id).length
+export function LiveProfessionalJobs({ jobs, today = professionalToday(), initialFilter, nextCursor, previousPage }: {
+  jobs: ProfessionalLiveJob[]
+  today?: string
+  initialFilter?: string
+  nextCursor?: string | null
+  previousPage?: boolean
+}) {
+  const [filter, setFilter] = useState(() => {
+    if (initialFilter === 'active' || initialFilter === 'closing' || initialFilter === 'finished') return initialFilter
+    return jobs.some(job => isPastHold(job, today)) && jobs.every(job => visitGroup(job, today) === 'finished') ? 'finished' : 'active'
+  })
+  const [query, setQuery] = useState('')
+  const visible = useMemo(() => {
+    const result = jobs.filter(job => visitGroup(job, today) === filter &&
+      searchMatches(query, job.issueLabel, job.address, job.id, job.timeWindow, job.scheduledDate ? dateLabel(job.scheduledDate) : ''))
+    return filter === 'active' ? result.sort((a, b) => orderVisits(a, b, today)) : result
+  }, [filter, jobs, query, today])
+  const tabs = (['active', 'closing', 'finished'] as const).map(id => ({
+    id, label: id === 'active' ? 'Activos' : id === 'closing' ? 'Por confirmar' : 'Finalizados',
+    count: jobs.filter(job => visitGroup(job, today) === id).length
   }))
+  const populated = tabs.find(tab => tab.count > 0 && tab.id !== filter)
+  function switchFilter(next: string) {
+    setFilter(next)
+    const url = new URL(window.location.href)
+    if (url.pathname === '/pro/trabajos') {
+      url.searchParams.set('estado', next)
+      window.history.replaceState(window.history.state, '', url.pathname + url.search)
+    }
+  }
   return (
-    <ProPage
-      title="Mis trabajos"
-      description="Seguimiento real de las visitas asignadas a tu perfil."
-    >
+    <ProPage title="Mis trabajos" description={previousPage || nextCursor ? 'Buscá por dirección, servicio o fecha en esta página.' : 'Buscá por dirección, servicio o fecha.'}>
       <div className="pro-toolbar">
-        <CountTabs
-          label="Estado de trabajos"
-          panelId="jobs-panel"
-          value={filter}
-          onValueChange={setFilter}
-          items={tabs}
-        />
+        <CountTabs className="pro-job-tabs" label="Estado de trabajos" panelId="jobs-panel" value={filter} onValueChange={switchFilter} items={tabs} />
         <ProSearch label="Buscar trabajos" value={query} onChange={setQuery} />
       </div>
-      <div id="jobs-panel" className="pro-stack">
-        {visible.map((job) => (
-          <LiveVisit key={job.id} job={job} />
-        ))}
-        {!visible.length ? (
-          <EmptyState
-            title="No hay trabajos en este estado"
-            description="Cambiá el filtro para consultar el resto de tu historial."
-          />
-        ) : null}
+      <div id="jobs-panel" role="tabpanel" aria-labelledby={'tab-' + filter} className="pro-job-results">
+        {visible.map(job => <LiveVisit key={job.id} job={job} today={today} />)}
+        {!visible.length && <EmptyState
+          title="No hay trabajos en este estado"
+          description={query.trim() ? 'No encontramos coincidencias. Revisá la búsqueda o cambiá de estado.'
+            : populated ? 'Tus otros trabajos están en las demás secciones.' : 'Cuando recibas una asignación, vas a encontrarla acá.'}
+          action={query.trim() ? <Button variant="secondary" onClick={() => setQuery('')}>Limpiar búsqueda</Button>
+            : populated ? <Button variant="secondary" onClick={() => switchFilter(populated.id)}>Ver {populated.label.toLowerCase()}</Button>
+            : <ButtonLink variant="secondary" href="/pro/solicitudes">Ver propuestas</ButtonLink>}
+        />}
       </div>
+      {(previousPage || nextCursor) && <div className="pro-list-pages">
+        {previousPage && <ButtonLink variant="secondary" href={'/pro/trabajos?estado=' + filter}>Volver a los más recientes</ButtonLink>}
+        {nextCursor && <ButtonLink variant="secondary" href={'/pro/trabajos?estado=' + filter + '&cursor=' + encodeURIComponent(nextCursor)}>Ver trabajos anteriores</ButtonLink>}
+      </div>}
     </ProPage>
   )
 }
 
-export function LiveProfessionalProfile({
-  profile,
-  canChangePassword = false
-}: {
+function PayoutLink({ professionalId }: { professionalId: string }) {
+  const { loading, account, error, refresh } = useRegistrationAccount(professionalId)
+  const linked = account?.configured && account.linked && account.mode !== 'test'
+  return <ProPanel title="Cuenta de cobro" className="pro-pending">
+    <p className="pro-muted" role="status">{loading ? 'Consultando Mercado Pago…'
+      : error || (account?.mode === 'test' ? 'Conexión de prueba. No permite cobros reales.'
+        : linked ? 'Tu cuenta de Mercado Pago está vinculada.'
+        : account?.configured ? 'Vinculá tu cuenta para recibir pagos.' : 'La vinculación no está disponible en este momento.')}</p>
+    {error && <Button variant="secondary" onClick={() => void refresh()}>Volver a consultar</Button>}
+    <ButtonLink href="/pro/mercadopago" variant="secondary"><CreditCard size={18} aria-hidden="true" />
+      {!loading && !error && account?.configured && account.mode !== 'test' ? linked ? 'Ver o renovar vinculación' : 'Vincular Mercado Pago' : 'Ver cuenta de cobro'}
+    </ButtonLink>
+  </ProPanel>
+}
+
+export function LiveProfessionalProfile({ profile, canChangePassword = false }: {
   profile: {
+    id: string
     first_name: string
     last_name: string
     email: string
@@ -210,67 +229,69 @@ export function LiveProfessionalProfile({
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarMessage, setAvatarMessage] = useState('')
   const [avatarBusy, setAvatarBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   async function uploadAvatar() {
     if (!avatarFile || avatarBusy) return
     setAvatarBusy(true); setAvatarMessage('')
     try {
       const response = await fetch('/api/professional/onboarding/avatar', {
-        method: 'POST', headers: { 'Content-Type': avatarFile.type }, body: avatarFile
+        method: 'POST', headers: { 'Content-Type': avatarFile.type }, body: avatarFile,
+        signal: AbortSignal.timeout(30000)
       })
-      if (!response.ok) throw new Error('No pudimos guardar la foto. Usá JPG, PNG o WebP de hasta 2 MB.')
+      if (!response.ok) { setAvatarMessage('No pudimos guardar la foto. Usá JPG, PNG o WebP de hasta 2 MB.'); return }
       const saved: { avatarUrl: string } = await response.json()
+      if (!saved.avatarUrl) throw new Error()
       setAvatarUrl(saved.avatarUrl); setAvatarFile(null); setAvatarMessage('Foto de perfil guardada.')
-    } catch (failure) { setAvatarMessage(failure instanceof Error ? failure.message : 'No pudimos guardar la foto.') }
+      if (input.current) input.current.value = ''
+    } catch { setAvatarMessage('No pudimos confirmar la carga. Revisá tu conexión y volvé a intentar.') }
     finally { setAvatarBusy(false) }
   }
-  return (
-    <ProPage title="Mi perfil" description="Datos operativos registrados y estado de habilitación.">
-      <div className="pro-two-col">
-        <ProPanel title={`${profile.first_name} ${profile.last_name}`}>
-          {avatarUrl && <Image unoptimized src={avatarUrl} alt="Mi foto de perfil" width={96} height={96} className="mb-4 h-24 w-24 rounded-full object-cover" />}
-          <p className="pro-muted">La foto de perfil es pública; no subas imágenes del DNI o la matrícula.</p>
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={avatarBusy} onChange={event => setAvatarFile(event.target.files?.[0] ?? null)} />
-          <button type="button" className="mt-3 rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" disabled={!avatarFile || avatarBusy} onClick={() => void uploadAvatar()}>Guardar foto</button>
-          {avatarMessage && <p role="status">{avatarMessage}</p>}
-          <ProFacts
-            items={[
-              { label: 'Estado', value: profile.status },
-              { label: 'Email', value: profile.email },
-              { label: 'Teléfono', value: profile.phone ?? 'No informado' },
-              {
-                label: 'Calificación',
-                value: profile.rating_avg?.toFixed(1) ?? 'Sin calificaciones'
-              },
-              { label: 'Trabajos completados', value: profile.jobs_completed },
-              { label: 'Experiencia', value: `${profile.years_experience} años` },
-              { label: 'Aceptación', value: `${Math.round(profile.acceptance_rate * 100)}%` },
-              { label: 'Zona base', value: profile.base_location ?? 'No informada' },
-              {
-                label: 'Movilidad',
-                value: profile.has_mobility ? (profile.mobility_type ?? 'Sí') : 'No'
-              },
-              { label: 'Matrícula', value: profile.license_number ?? 'No registrada' },
-              {
-                label: 'Vencimiento de matrícula',
-                value: profile.license_expires_at ?? 'No informado'
-              }
-            ]}
-          />
-          {canChangePassword && <ButtonLink href="/pro/seguridad" className="mt-5" variant="secondary">Cambiar contraseña</ButtonLink>}
+  return <ProPage title="Mi perfil" description="Tus datos, tu cuenta de cobro y tu habilitación." back={{ href: '/pro/mas', label: 'Más' }}>
+    <div className="pro-two-col pro-profile">
+      <div className="pro-stack">
+        <section className="pro-panel">
+          <div className="pro-identity">
+            {avatarUrl ? <Image unoptimized src={avatarUrl} alt="Mi foto de perfil" width={76} height={76} onError={() => setAvatarUrl(null)} />
+              : <span className="pro-avatar" aria-hidden="true">{profile.first_name?.[0]}{profile.last_name?.[0]}</span>}
+            <div><h2>{profile.first_name} {profile.last_name}</h2>
+              <span className="pro-status" data-tone={profile.status === 'approved' ? 'positive' : 'info'}>{statuses[profile.status] ?? 'En revisión'}</span>
+            </div>
+          </div>
+          <div className="pro-photo">
+            <label><Camera size={18} aria-hidden="true" />Cambiar foto
+              <input type="file" ref={input} accept="image/jpeg,image/png,image/webp" disabled={avatarBusy}
+                onChange={event => { setAvatarFile(event.target.files?.[0] ?? null); setAvatarMessage('') }} />
+            </label>
+            {avatarFile && <><p>{avatarFile.name}</p>
+              <Button disabled={avatarBusy} onClick={() => void uploadAvatar()}>{avatarBusy ? 'Guardando…' : 'Guardar foto'}</Button></>}
+            {avatarMessage && <p role="status">{avatarMessage}</p>}
+            <small>La foto es pública. No subas tu DNI ni matrícula. JPG, PNG o WebP de hasta 2 MB.</small>
+          </div>
+          <ProFacts items={[{ label: 'Correo electrónico', value: profile.email }, { label: 'Teléfono', value: profile.phone ?? 'No informado' }]} />
+          {canChangePassword && <ProShortcut href="/pro/seguridad" title="Cambiar contraseña" description="Administrá el acceso a tu cuenta." icon={ShieldCheck} />}
+        </section>
+        <PayoutLink professionalId={profile.id} />
+      </div>
+      <div className="pro-stack">
+        <ProPanel title="Tu actividad">
+          <ProFacts items={[
+            { label: 'Calificación', value: profile.rating_avg?.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) ?? 'Sin calificaciones' },
+            { label: 'Trabajos completados', value: profile.jobs_completed },
+            { label: 'Experiencia', value: profile.years_experience + (profile.years_experience === 1 ? ' año' : ' años') },
+            { label: 'Aceptación', value: Math.round(profile.acceptance_rate * 100) + '%' },
+            { label: 'Zona base', value: profile.base_location ?? 'No informada' },
+            { label: 'Movilidad', value: profile.has_mobility ? (profile.mobility_type ?? 'Sí') : 'No' }
+          ]} />
         </ProPanel>
         <ProPanel title="Documentación">
-          <p className="pro-muted">
-            La documentación sensible se gestiona desde el expediente seguro de onboarding. Si un
-            dato venció, soporte y operaciones deben revisarlo antes de reactivar el perfil.
-          </p>
-          <ButtonLink href="/pro/soporte" className="mt-5" variant="secondary">
-            Solicitar actualización
-          </ButtonLink>
-          <ButtonLink href="/pro/onboarding" className="mt-3" variant="secondary">
-            Ver expediente y actualizar foto
-          </ButtonLink>
+          <ProFacts items={[
+            { label: 'Matrícula', value: profile.license_number ?? 'No registrada' },
+            { label: 'Vencimiento', value: profile.license_expires_at ? dateLabel(profile.license_expires_at.slice(0, 10)) : 'No informado' }
+          ]} />
+          <ProShortcut href="/pro/onboarding" title="Ver expediente" description="Revisá los documentos enviados." icon={ClipboardList} />
+          <ProShortcut href="/pro/soporte" title="Solicitar actualización" description="Pedí ayuda si cambió o venció un dato." icon={LifeBuoy} />
         </ProPanel>
       </div>
-    </ProPage>
-  )
+    </div>
+  </ProPage>
 }

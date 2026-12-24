@@ -30,13 +30,16 @@ export function CustomerPaymentsList({ data }: { data: PaymentList }) {
     <nav className={styles.filters} aria-label="Filtrar pagos">
       {customerPaymentFilters.map((filter) => <Link key={filter.value} href={pageUrl(filter.value, 1)} aria-current={data.filter === filter.value ? 'page' : undefined}>{filter.label}</Link>)}
     </nav>
-    {data.items.length ? <section aria-label="Movimientos de pago">
+    {data.items.length ? <section aria-label="Movimientos de pago" className={local.transactions}>
       <p className={styles.muted}>{data.total} {data.total === 1 ? 'movimiento' : 'movimientos'}</p>
       {data.items.map((movement) => <Movement key={movement.id} movement={movement} />)}
-    </section> : <>
+    </section> : data.page > 1 ? <>
+      <MoreEmpty title="Esta página ya no tiene movimientos" description="Volvé al inicio de la lista para ver los pagos disponibles." />
+      <Link className={styles.secondary} href={pageUrl(data.filter, 1)}>Ver primera página</Link>
+    </> : <>
       <MoreEmpty title={emptyTitles[data.filter]} description={data.filter === 'todos'
         ? 'Acá vas a encontrar los pagos de tus servicios, sus registros y las solicitudes de reintegro.'
-        : 'Los estados se muestran con la información registrada en el sistema. No agregamos movimientos de ejemplo.'} />
+        : 'Elegí otro estado o revisá la lista completa de pagos.'} />
       <Link className={styles.secondary} href={data.filter === 'todos' ? '/app/trabajos' : '/app/pagos'}>{data.filter === 'todos' ? 'Ver mis servicios' : 'Ver todos los pagos'}</Link>
     </>}
     {data.hasPrevious || data.hasNext ? <nav className={local.pagination} aria-label="Páginas de pagos">
@@ -67,7 +70,7 @@ function CheckoutRecord({ customerId, detail, checkout }: { customerId: string; 
 export function CustomerPaymentDetails({ customerId, detail }: { customerId: string; detail: CustomerPaymentDetail }) {
   const missingInitial = !detail.checkouts.some((checkout) => checkout.extraId === null)
   const unpreparedExtras = detail.extras.filter((extra) => extra.status === 'accepted' && !detail.checkouts.some((checkout) => checkout.extraId === extra.id))
-  return <MorePage title="Detalle del pago" description={detail.service} backHref="/app/pagos" backLabel="Volver a pagos">
+  return <MorePage title="Detalle del pago" backHref="/app/pagos" backLabel="Volver a pagos">
     <dl className={styles.facts}>
       <div className={styles.fact}><dt>Servicio</dt><dd>{detail.service}</dd></div>
       <div className={styles.fact}><dt>Profesional</dt><dd>{detail.professional}</dd></div>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { Card } from '@/components/ui/card'
 import { lookupPublicReceipt } from '@/lib/receipts/public-receipt-service'
@@ -6,6 +7,7 @@ import { lookupPublicReceipt } from '@/lib/receipts/public-receipt-service'
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
   title: 'Comprobante de servicio | Lysto',
+  referrer: 'no-referrer',
   robots: { index: false, follow: false }
 }
 
@@ -31,13 +33,15 @@ export default async function PublicReceiptPage({
     receipt = await lookupPublicReceipt(token)
   if (!receipt) notFound()
   return (
-    <main className="mx-auto min-h-screen max-w-2xl bg-slate-50 px-4 py-10">
-      <Card className="space-y-6 p-6 sm:p-8">
+    <main className="lysto-document min-h-dvh px-4 py-5 sm:py-10">
+      <div className="mx-auto max-w-xl">
+      <Image src="/images/brand/lysto-logo.svg" alt="Lysto" width={1360} height={310} className="my-2 h-auto w-28" />
+      <Card className="mt-5 space-y-6 p-5 sm:p-8">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-blue-700">
             Comprobante de servicio Lysto
           </p>
-          <h1 className="mt-2 text-3xl font-black text-slate-950">{receipt.service_name}</h1>
+          <h1 className="mt-2 text-3xl font-bold text-slate-950">{receipt.service_name}</h1>
           <p className="mt-2 text-sm text-slate-600">
             Emitido el {dates.format(new Date(receipt.issued_at))}
           </p>
@@ -54,12 +58,12 @@ export default async function PublicReceiptPage({
           <div>
             <dt className="text-xs font-bold uppercase text-slate-500">Resultado técnico</dt>
             <dd className="mt-1 font-semibold">
-              {outcomes[receipt.final_state] ?? receipt.final_state}
+              {outcomes[receipt.final_state] ?? 'Consultar con el profesional'}
             </dd>
           </div>
           <div>
             <dt className="text-xs font-bold uppercase text-slate-500">Conformidad</dt>
-            <dd className="mt-1 font-semibold">{status[receipt.confirmation_status]}</dd>
+            <dd className="lysto-summary-state mt-1">{status[receipt.confirmation_status]}</dd>
           </div>
           <div>
             <dt className="text-xs font-bold uppercase text-slate-500">Garantía informada</dt>
@@ -85,6 +89,7 @@ export default async function PublicReceiptPage({
           comprobante fiscal que corresponda emitir.
         </p>
       </Card>
+      </div>
     </main>
   )
 }

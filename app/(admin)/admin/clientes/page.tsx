@@ -12,7 +12,8 @@ export default async function Page({
   return (
     <LiveRecords
       title="Clientes"
-      description="Perfiles reales visibles para operaciones."
+      description="Abrí una ficha para consultar datos, servicios y equipos."
+      firstHref={cursor ? '/admin/clientes' : undefined}
       rows={page.items}
       href={(id) => `/admin/clientes/${id}`}
       total={page.total}

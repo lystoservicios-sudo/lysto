@@ -40,3 +40,8 @@
   .table input { text-align: left; }
   .amount { white-space: normal; }
 }
+@media (max-width: 390px) {
+  .table tbody tr { grid-template-columns: minmax(0, 1fr); }
+  .table td:nth-child(2) { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .table td:nth-child(2)::before { margin: 0; }
+}

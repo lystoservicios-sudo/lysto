@@ -99,8 +99,8 @@ export function ConnectedNotificationDeliveries({
       <Panel title="Estado de la cola" description={`${page.total} eventos registrados`}>
         <dl className="adm-facts">
           {Object.entries({
-            EnCola: page.counts.queued,
-            EnProceso: page.counts.leased,
+            'En cola': page.counts.queued,
+            'En proceso': page.counts.leased,
             Procesadas: page.counts.processed,
             Intervención: page.counts.deadLetter,
             Suprimidas: page.counts.suppressed,

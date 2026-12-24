@@ -9,7 +9,7 @@ import { ArgentineAddressFields, type AddressFieldValue } from '@/components/loc
 import { AuthInput, AuthNotice, initialAuthState } from './auth-fields'
 export function EmailHelpForm({ mode, next = '/app', email = '', staff = false }: { mode: 'confirmation' | 'recovery'; next?: string; email?: string; staff?: boolean }) {
   const [attempt, setAttempt] = useState(0)
-  return <EmailHelpAttempt key={attempt} mode={mode} next={next} staff={staff} email={email} onRetry={() => setAttempt(current => current + 1)} />
+  return <EmailHelpAttempt key={attempt} mode={mode} next={next} staff={staff} email={attempt ? '' : email} onRetry={() => setAttempt(current => current + 1)} />
 }
 function EmailHelpAttempt({ mode, next, email, onRetry, staff }: { mode: 'confirmation' | 'recovery'; next: string; email: string; onRetry: () => void; staff: boolean }) {
   const [state, action, pending] = useActionState(mode === 'recovery' ? recoverPasswordAction : resendConfirmationAction, { ...initialAuthState, email })

@@ -108,9 +108,9 @@ export function RegistrationForm({ policy, completing = false, next = '/app', in
       {!completing && <>
         <h2 id={`${headingId}-access`} className="auth-step-heading" ref={accessHeading} tabIndex={-1}>Tu acceso</h2>
         <AuthInput label="Email" name="email" type="email" autoComplete="email" maxLength={254} placeholder="tu@email.com" />
-        <AuthInput label="Contraseña" name="password" type="password" autoComplete="new-password" minLength={6} maxLength={12} revealable />
+        <AuthInput label="Contraseña" name="password" type="password" autoComplete="new-password" minLength={6} maxLength={12} conceal={pending || step !== 2} revealable />
         <p className="auth-help">Usá entre 6 y 12 caracteres.</p>
-        <AuthInput label="Repetir contraseña" name="repeatPassword" type="password" autoComplete="new-password" minLength={6} maxLength={12} revealable />
+        <AuthInput label="Repetir contraseña" name="repeatPassword" type="password" autoComplete="new-password" minLength={6} maxLength={12} conceal={pending || step !== 2} revealable />
       </>}
       <label className="auth-consent"><input name="accepted" type="checkbox" required className="mt-1 h-5 w-5 shrink-0" /><span>Leí y acepto los <a className="auth-link" href={policy.termsUrl} target="_blank" rel="noopener noreferrer">términos ({policy.termsVersion})</a> y la <a className="auth-link" href={policy.privacyUrl} target="_blank" rel="noopener noreferrer">política de privacidad ({policy.privacyVersion})</a>.</span></label>
     </section>

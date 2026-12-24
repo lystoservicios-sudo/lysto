@@ -175,6 +175,16 @@ export function CustomerQuoteDetail({ quoteId }: { quoteId: string }) {
   const status = accepted ? 'Presupuesto aceptado' : row.status === 'superseded' ? 'Presupuesto reemplazado' : expired ? 'Presupuesto vencido' : ready ? 'Presupuesto listo' : 'Presupuesto en revisión'
   const issue = AIR_CONDITIONING_ISSUES.find((item) => item.slug === row.quote.issue)?.title ?? 'Aire acondicionado'
   const title = row.quote.issue === 'mantenimiento' ? 'Mantenimiento de aire' : row.quote.issue === 'instalacion' ? 'Instalación de aire' : 'Reparación de aire'
+  const guidance = ready ? 'Aceptar registra tu solicitud. Podrás pagar cuando el profesional confirme el servicio.'
+    : accepted ? 'El presupuesto ya se aceptó. Revisá el estado del servicio antes de hacer otro pedido.'
+      : row.status === 'superseded' ? 'Hay una versión más reciente. Buscala en Servicios para revisar el importe actualizado.'
+        : expired ? 'Este importe ya no está vigente. Para conocer el precio actual, iniciá una nueva solicitud.'
+          : 'Todavía estamos revisando los datos del servicio. Podés consultar el estado en Servicios.'
+  const nextAction = !ready && !needsRecovery && !busy ? (
+    expired && !accepted && row.status !== 'superseded'
+      ? <Link className={styles.primaryAction} href="/app/solicitar/aire-acondicionado">Solicitar un nuevo presupuesto</Link>
+      : <Link className={styles.primaryAction} href="/app/trabajos">Ver mis servicios</Link>
+  ) : null
   const address = `${row.address.street} ${row.address.number} · ${row.address.city}`
 
   return <div className={styles.page}>
@@ -182,9 +192,9 @@ export function CustomerQuoteDetail({ quoteId }: { quoteId: string }) {
       <div className={styles.focusedHeader} ref={heading} tabIndex={-1}><button className={styles.backLink} disabled={busy} onClick={close}><ChevronLeft size={18} aria-hidden />Volver al servicio</button><h1 className={styles.title}>Revisar presupuesto</h1></div>
       <QuoteBreakdown quote={row.quote} internal={false} status={row.status} />
       <p className={styles.hint}><span>{status}</span>{Number.isFinite(expiry) ? ` · Vigencia: ${new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(new Date(expiry))}` : ''}</p>
-      <p className={styles.subtitle}>Aceptar registra tu solicitud. Podrás pagar cuando el profesional confirme el servicio.</p>
+      <p className={styles.subtitle}>{guidance}</p>
       {message ? <p className={styles.notice} role="status">{message}</p> : null}
-      <div className={styles.flowActions}>{!accepted ? <button disabled={!ready || busy || needsRecovery} onClick={() => void accept()}>{busy ? 'Consultando…' : 'Aceptar y solicitar profesional'}</button> : null}{needsRecovery ? <button data-secondary disabled={busy} onClick={() => void consult()}>Consultar estado</button> : null}</div>
+      <div className={styles.flowActions}>{!accepted ? <button disabled={!ready || busy || needsRecovery} onClick={() => void accept()}>{busy ? 'Consultando…' : 'Aceptar y solicitar profesional'}</button> : null}{needsRecovery ? <button data-secondary disabled={busy} onClick={() => void consult()}>Consultar estado</button> : null}{nextAction}</div>
     </div> : <>
       <Link className={styles.backLink} href="/app/trabajos"><ChevronLeft size={18} aria-hidden />Servicios</Link>
       <header><h1 className={styles.title}>{title}</h1><p className={styles.subtitle}>{issue} · #{row.id.slice(0, 8)}</p></header>
@@ -192,12 +202,13 @@ export function CustomerQuoteDetail({ quoteId }: { quoteId: string }) {
         <span className={styles.pill}>{ready ? 'Requiere tu atención' : 'Estado del presupuesto'}</span><h2>{status}</h2><p>{row.quote.scope}</p><strong className={styles.amount}>{ars(row.quote.total)}</strong>
         {accepted && row.request_id ? <Link className={styles.heroAction} href={`/app/solicitudes/${row.request_id}`}>Ver servicio<ArrowRight size={20} aria-hidden /></Link> : <button className={styles.heroAction} ref={trigger} onClick={() => setFocused(true)}>{ready ? 'Revisar presupuesto' : 'Ver presupuesto'}<ArrowRight size={20} aria-hidden /></button>}
       </section>
-      <p className={styles.hint}>Aceptar el presupuesto no realiza ningún cobro.</p>
+      <p className={styles.hint}>{ready ? 'Aceptar el presupuesto no realiza ningún cobro.' : guidance}</p>
+      {!accepted && nextAction}
       {message ? <p className={styles.notice} role="status">{message}</p> : null}
       <section className={styles.group}><h2>Tu solicitud</h2><dl className={styles.facts}>
         <QuoteFact icon={Droplet} label="Problema" value={issue} /><QuoteFact icon={MonitorCog} label="Equipo" value="Aire acondicionado" /><QuoteFact icon={MapPin} label="Domicilio" value={address} />
       </dl></section>
-      {!accepted ? <section className={styles.group}><h2>Qué sigue</h2><ol className={styles.steps}><li>Revisás y aceptás el presupuesto</li><li>Lysto asigna un profesional</li><li>Cuando acepte, se habilita el pago</li></ol></section> : null}
+      {ready ? <section className={styles.group}><h2>Qué sigue</h2><ol className={styles.steps}><li>Revisás y aceptás el presupuesto</li><li>Lysto asigna un profesional</li><li>Cuando acepte, se habilita el pago</li></ol></section> : null}
     </>}
   </div>
 }

@@ -222,6 +222,17 @@ describe('customer adaptive service detail', () => {
     expect(screen.queryByText(/El profesional aceptó/)).toBeNull()
     expect(screen.queryByText('Visita confirmada')).toBeNull()
   })
+  it('offers help after the visit window without prompting another payment', async () => {
+    data = fixture('confirmed')
+    data.visit = { ...visit, startsAt: '2020-10-15T17:00:00Z', endsAt: '2020-10-15T19:00:00Z' }
+    checkouts = [{ id: photoId, job_id: jobId, extra_id: null, status: 'approved', live_mode: true }]
+    await open()
+    await screen.findByText('Pago aprobado')
+    expect(screen.getByText('Visita en seguimiento')).toBeTruthy()
+    expect(screen.getByText(/Ya pasó el horario previsto/)).toBeTruthy()
+    expect(screen.queryByText(/Dejá libre el acceso/)).toBeNull()
+    expect(screen.queryByText('Pagar servicio')).toBeNull()
+  })
   it('distinguishes a test visit from a real charge without enabling another payment', async () => {
     data = fixture('confirmed'); data.visit = visit
     checkouts = [{ id: photoId, job_id: jobId, extra_id: null, status: 'approved', live_mode: false }]

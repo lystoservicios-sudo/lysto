@@ -9,7 +9,7 @@ const labels = {
   operations: 'Operaciones',
   finance: 'Finanzas',
   quality: 'Calidad',
-  owner: 'Owner'
+  owner: 'Propietario'
 } as const
 
 function PermissionEditor({
@@ -79,7 +79,7 @@ function PermissionEditor({
           })}
         </div>
         <p>
-          Owner puede administrar todos los ámbitos. Sin permisos, la cuenta pierde acceso a las
+          El propietario puede administrar todos los ámbitos. Sin permisos, la cuenta pierde acceso a las
           operaciones administrativas.
         </p>
         <Field label="Motivo del cambio">
@@ -183,7 +183,7 @@ export function ConnectedAdminPermissions({ initial }: { initial: AdminPage<Admi
             >
               {page.items.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.firstName} {item.lastName} · {item.id}
+                  {item.firstName} {item.lastName} · #{item.id.slice(0, 8)}
                 </option>
               ))}
             </select>

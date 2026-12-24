@@ -4,6 +4,7 @@ import type { ProfessionalPolicyCatalog } from '@/lib/professional/professional-
 import { requiredAirConditioningTools } from '@/lib/professional/tool-checklist'
 import { privateRequest, requestError } from '@/lib/http/private-client'
 import { Button, Field, Header, Panel } from './admin-ui'
+import { adminLabel } from './admin-model'
 
 const documents = [
   ['identity', 'DNI (una imagen)'], ['identity_front', 'DNI frente'],
@@ -44,7 +45,7 @@ export function ConnectedProfessionalPolicies({ initial }: { initial: Profession
     } catch (failure) { setError(requestError(failure)) } finally { setBusy(false) }
   }
   async function inspect(version: string) {
-    setBusy(true); setError(''); setPreview(null)
+    setBusy(true); setError(''); setPreview(null); setReason('')
     try {
       const result = await privateRequest<typeof preview>('/api/admin/professionals/policies', 'POST',
         { action: 'preview', categoryId, version })
@@ -53,7 +54,7 @@ export function ConnectedProfessionalPolicies({ initial }: { initial: Profession
   }
   async function activate(event: React.FormEvent) {
     event.preventDefault()
-    if (!preview) return
+    if (!preview || preview.categoryId !== categoryId || busy) return
     setBusy(true); setError(''); setMessage('')
     try {
       await privateRequest('/api/admin/professionals/policies', 'POST', {
@@ -69,7 +70,7 @@ export function ConnectedProfessionalPolicies({ initial }: { initial: Profession
     <Header title="Requisitos profesionales" description="Prepará y aprobá los documentos requeridos por especialidad. Ningún borrador afecta postulaciones." back={{ href: '/admin/profesionales', label: 'Profesionales' }} />
     {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
     <Panel title="Especialidad">
-      <Field label="Seleccionar especialidad"><select value={categoryId} onChange={event => { setCategoryId(event.target.value); setPreview(null); setDraft(emptyPolicy) }}>
+      <Field label="Seleccionar especialidad"><select disabled={busy} value={categoryId} onChange={event => { setCategoryId(event.target.value); setPreview(null); setReason(''); setDraft(emptyPolicy) }}>
         {catalog.map(item => <option key={item.categoryId} value={item.categoryId}>{item.categoryName}</option>)}
       </select></Field>
       <p>Versión vigente: {current?.activeVersion ?? 'Sin política aprobada'}</p>
@@ -79,7 +80,7 @@ export function ConnectedProfessionalPolicies({ initial }: { initial: Profession
         <Field label="Versión"><input required maxLength={100} value={draft.version} onChange={event => setDraft({ ...draft, version: event.target.value })} placeholder="Identificador aprobado por Operaciones" /></Field>
         <fieldset><legend>Documentos obligatorios</legend>{documents.map(([code, label]) => <label key={code} className="block"><input type="checkbox" checked={draft.requiredDocuments.includes(code)} onChange={event => toggle('requiredDocuments', code, event.target.checked)} /> {label}</label>)}</fieldset>
         <fieldset><legend>Documentos que requieren fecha de vencimiento</legend>{documents.filter(([code]) => draft.requiredDocuments.includes(code)).map(([code, label]) => <label key={code} className="block"><input type="checkbox" checked={draft.expiryDocuments.includes(code)} onChange={event => toggle('expiryDocuments', code, event.target.checked)} /> {label}</label>)}</fieldset>
-        <fieldset><legend>Herramientas exigidas</legend>{requiredAirConditioningTools.map(code => <label key={code} className="block"><input type="checkbox" checked={draft.requiredTools.includes(code)} onChange={event => toggle('requiredTools', code, event.target.checked)} /> {code.replaceAll('_', ' ')}</label>)}</fieldset>
+        <fieldset><legend>Herramientas exigidas</legend>{requiredAirConditioningTools.map(code => <label key={code} className="block"><input type="checkbox" checked={draft.requiredTools.includes(code)} onChange={event => toggle('requiredTools', code, event.target.checked)} /> {adminLabel(code)}</label>)}</fieldset>
         <Field label="Años mínimos de experiencia"><input type="number" min={0} max={80} value={draft.minExperience} onChange={event => setDraft({ ...draft, minExperience: Number(event.target.value) })} /></Field>
         <label className="block"><input type="checkbox" checked={draft.requiresLicense} onChange={event => setDraft({ ...draft, requiresLicense: event.target.checked })} /> Requiere número y entidad de matrícula</label>
         <Button type="submit" variant="primary" disabled={!draft.version || !draft.requiredDocuments.length}>Guardar borrador</Button>
@@ -88,7 +89,14 @@ export function ConnectedProfessionalPolicies({ initial }: { initial: Profession
     </Panel>}
     {current && <Panel title="Borradores pendientes">
       {!current.drafts.length && <p>No hay borradores.</p>}
-      {current.drafts.map(item => <div key={item.version} className="border-b py-3"><strong>{item.version}</strong> · Documentos: {item.requiredDocuments.join(', ')} · Experiencia: {item.minExperience} años <Button disabled={busy} onClick={() => void inspect(item.version)}>Ver impacto</Button></div>)}
+      {current.drafts.map(item => <div key={item.version} className="adm-list-item">
+        <div>
+          <strong>{item.version}</strong>
+          <p>{item.requiredDocuments.map(code => documents.find(([key]) => key === code)?.[1] ?? code).join(', ')}</p>
+          <small>{item.minExperience} años de experiencia</small>
+        </div>
+        <Button disabled={busy} onClick={() => void inspect(item.version)}>Ver impacto</Button>
+      </div>)}
     </Panel>}
     {preview && <Panel title={`Activar versión ${preview.version}`}>
       <p>Esta actualización afectará la habilitación de {preview.approvedProfessionalsAffected} profesionales aprobados de la especialidad. Sus envíos históricos se conservan; para recibir trabajos nuevos deberán revalidarse con la versión vigente.</p>

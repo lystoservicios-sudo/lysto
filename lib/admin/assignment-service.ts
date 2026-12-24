@@ -104,8 +104,9 @@ export async function listProfessionalOffers(session: Session) {
     .from('assignment_offers')
     .select('id,job_id,status,expires_at,version,rejection_reason')
     .eq('professional_id', session.professionalId)
-    .in('status', ['pending', 'accepted'])
-    .order('expires_at', { ascending: true })
+    .or(`status.eq.accepted,and(status.eq.pending,expires_at.gt.${new Date().toISOString()})`)
+    .order('status', { ascending: false })
+    .order('expires_at', { ascending: false })
     .limit(100)
   if (result.error) databaseFailure(result.error.code)
   return { offers: result.data ?? [], role: session.role }

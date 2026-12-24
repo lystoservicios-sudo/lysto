@@ -231,8 +231,8 @@ export function JobQuotePanel({ jobId, requestId, customerJobId }: { jobId?: str
     </div>
   }
   return (
-    <div className="space-y-5">
-      <h1 className="text-3xl font-black">Presupuesto y adicionales</h1>
+    <div className="lysto-quote space-y-5">
+      <h1 className="text-3xl font-bold">Presupuesto y adicionales</h1>
       {message ? (
         <p role="status" className="text-sm text-blue-800">
           {message}
@@ -242,7 +242,7 @@ export function JobQuotePanel({ jobId, requestId, customerJobId }: { jobId?: str
         <>
           <Card className="space-y-2 p-5">
             <p className="font-bold">
-              Estado: {expiredContract ? 'Solicitud vencida' : jobStatusLabels[data.job.status as JobStatus] ?? data.job.status}
+              <span className="lysto-summary-state">Estado: {expiredContract ? 'Solicitud vencida' : jobStatusLabels[data.job.status as JobStatus] ?? 'En revisión'}</span>
             </p>
             {data.job.contractSource != null ? <p>{data.visitAddressLabel ?? 'Domicilio no disponible'}</p> : data.savedQuote ? (
               <p>
