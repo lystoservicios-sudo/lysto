@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerRequestSummaryCard } from '@/components/customer/customer-request-summary-card'
+import { ApiError } from '@/lib/http/api-error'
 import { CustomerRequestList } from '@/components/customer/customer-request-list'
 import { customerDemoFixtures } from '@/features/customer/fixtures/customer-demo-fixtures'
 
@@ -49,6 +50,21 @@ describe('customer secondary navigation and preserved content', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Mis equipos' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /equipos archivados/i }).getAttribute('href')).toBe('/app/equipos/archivo')
     expect(screen.getByLabelText('Nombre del equipo')).toBeTruthy()
+  })
+  it('renders the unavailable state in the response for a missing or inaccessible equipment record', async () => {
+    mocks.history.mockRejectedValueOnce(new ApiError('not_found'))
+    render(await EquipmentDetailPage({ params: Promise.resolve({ id: equipmentId }), searchParams: Promise.resolve({}) }))
+    expect(screen.getByRole('heading', { name: 'No encontramos ese equipo' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Volver a Hogar' }).getAttribute('href')).toBe('/app/hogar')
+    expect(document.body.textContent).not.toMatch(/Aire del living|SERIE-REAL|Cargando equipos/)
+  })
+  it('keeps data failures distinct from unavailable equipment and rejects malformed links before reading', async () => {
+    const detail = (id: string) => EquipmentDetailPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })
+    await expect(detail('incompleto')).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mocks.history).not.toHaveBeenCalled()
+    const failure = new ApiError('service_unavailable')
+    mocks.history.mockRejectedValueOnce(failure)
+    await expect(detail(equipmentId)).rejects.toBe(failure)
   })
   it('keeps equipment history, safe technical data, photos and cursor navigation', async () => {
     render(await EquipmentDetailPage({ params: Promise.resolve({ id: equipmentId }), searchParams: Promise.resolve({}) }))

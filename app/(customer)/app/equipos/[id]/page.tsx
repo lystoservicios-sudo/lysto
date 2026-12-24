@@ -1,11 +1,13 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { z } from 'zod'
 import { MorePage, MoreSection, moreStyles } from '@/components/customer/more/more-ui'
 import styles from '@/components/customer/customer-secondary.module.css'
 import { CustomerEquipmentPhotos } from '@/components/customer/customer-equipment-photos'
 import { requirePageSession } from '@/lib/auth/session'
 import { customerEquipmentHistory } from '@/lib/customer-assets/service'
 import { ApiError } from '@/lib/http/api-error'
+import CustomerEquipmentNotFound from './not-found'
 
 export default async function CustomerEquipmentDetailPage({
   params,
@@ -16,13 +18,17 @@ export default async function CustomerEquipmentDetailPage({
 }) {
   const { id } = await params
   const session = await requirePageSession('customer')
+  if (!z.string().uuid().safeParse(id).success) notFound()
   const { cursor } = await searchParams
   const detail = await customerEquipmentHistory(session, id, cursor ? { cursor } : {}).catch(
     (error) => {
-      if (error instanceof ApiError && error.code === 'not_found') notFound()
+      if (error instanceof ApiError && error.code === 'not_found') return null
       throw error
     }
   )
+  // The layout may already be streaming. Resolve a missing record in this segment
+  // so the loading placeholder can be replaced without client error recovery.
+  if (detail === null) return <CustomerEquipmentNotFound />
   const { equipment, items, nextCursor } = detail
   return (
     <MorePage

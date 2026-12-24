@@ -526,6 +526,9 @@ test.describe('authenticated customer Hogar with a disposable backend', () => {
       expect(await registerForeign.json()).toMatchObject({ code: 'not_found' })
       await page.goto(`/app/equipos/${registered.equipment.id}`)
       await expect(page.getByRole('heading', { name: 'No encontramos ese equipo' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Volver a Hogar' })).toHaveAttribute('href', '/app/hogar')
+      await expect(page.getByText('Aire privado QA', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('Cargando equipos', { exact: true })).toHaveCount(0)
 
       await switchCustomer(page, customer, 'customerA'); await page.goto('/app/hogar')
       const unchanged = await readHomes(page, customer)
