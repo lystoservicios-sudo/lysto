@@ -118,9 +118,10 @@ export function ConnectedProfessionalDirectory({
                     ? <span className="adm-badge green">Puede recibir</span>
                     : <span className="adm-badge amber">No puede recibir</span>}</td>
                   <td data-label="Expediente">
-                    <Link className="adm-button adm-button-secondary" href={'/admin/profesionales/' + person.id}>
+                    {/* Use a document navigation so WebKit can open the record even while the directory hydrates. */}
+                    <a className="adm-button adm-button-secondary" href={'/admin/profesionales/' + person.id}>
                       Ver perfil
-                    </Link>
+                    </a>
                   </td>
                 </tr>
               ))}

@@ -159,12 +159,14 @@ test('administration provisions an invited identity without exposing credentials
       const rect = link.getBoundingClientRect()
       return rect.left >= 0 && rect.right <= window.innerWidth && rect.height >= 44
     })).toBe(true)
-    // Wait for the actual navigation before asserting data on the next screen.
-    // Keep the content assertions and the global timeouts unchanged.
-    await Promise.all([
-      page.waitForURL(new URL(profilePath!, page.url()).href, { timeout: 15_000 }),
+    // A single click must request the profile document, even during hydration.
+    const targetUrl = new URL(profilePath!, page.url()).href
+    const [profileResponse] = await Promise.all([
+      page.waitForResponse(response => response.url() === targetUrl && response.request().isNavigationRequest(), { timeout: 15_000 }),
+      page.waitForURL(targetUrl, { timeout: 15_000 }),
       profileLink.click()
     ])
+    expect(profileResponse.status()).toBe(200)
     await expect(page.getByText('Invitación pendiente de envío', { exact: true })).toBeVisible()
     await expect(page.getByText('El acceso no vence. Puede retomar el registro iniciando sesión.', {
       exact: true
