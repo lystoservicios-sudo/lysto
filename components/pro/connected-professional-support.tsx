@@ -29,7 +29,7 @@ type Props = {
 }
 
 const date = new Intl.DateTimeFormat('es-AR', {
-  timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short'
+  timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23'
 })
 
 function ProfessionalReply({ item, onSent }: { item: SupportCase; onSent: () => Promise<void> }) {

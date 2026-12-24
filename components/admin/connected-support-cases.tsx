@@ -55,7 +55,7 @@ function availableActions(item: Case, canDecideWarranty: boolean) {
   return allowed
 }
 const date = new Intl.DateTimeFormat('es-AR', {
-  timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short'
+  timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23'
 })
 type Draft = { action: string; reason: string; internalNote: string }
 const emptyDraft: Draft = { action: '', reason: '', internalNote: '' }

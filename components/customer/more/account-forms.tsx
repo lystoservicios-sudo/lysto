@@ -127,7 +127,7 @@ export function CustomerPasswordForm({ customerId }: { customerId: string }) {
 }
 
 type AccountSession = { id: string; current: boolean; createdAt: string; lastSeenAt: string | null; device: string }
-const dateLabel = (value: string) => new Date(value).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' })
+const dateLabel = (value: string) => new Date(value).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' })
 export function CustomerSessionList({ sessions, customerId }: { sessions: AccountSession[]; customerId: string }) {
   const action = useAction(), router = useRouter()
   const [closed, setClosed] = useState<string[]>([])

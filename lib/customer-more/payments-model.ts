@@ -55,7 +55,7 @@ export const paymentCurrency = (amount: number) => new Intl.NumberFormat('es-AR'
   style: 'currency', currency: 'ARS', minimumFractionDigits: 2, maximumFractionDigits: 2
 }).format(amount)
 export const paymentDate = (date: string) => new Intl.DateTimeFormat('es-AR', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires'
+  dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires'
 }).format(new Date(date))
 
 export type PaymentRecord = {

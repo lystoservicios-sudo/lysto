@@ -77,7 +77,7 @@ export function ManagedRequestConfirmation({ summary, jobId, professionalName, a
       <dl className={styles.facts}>
         {address ? <div className={styles.fact}><div className={styles.factCopy}><dt>Domicilio</dt><dd>{address}</dd></div></div> : null}
         {professionalName ? <div className={styles.fact}><div className={styles.factCopy}><dt>Profesional</dt><dd>{professionalName}</dd></div></div> : null}
-        <div className={styles.fact}><div className={styles.factCopy}><dt>Visita prevista</dt><dd>{new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'long', timeStyle: 'short' }).format(new Date(summary.startsAt))} · {summary.durationMinutes} min</dd></div></div>
+        <div className={styles.fact}><div className={styles.factCopy}><dt>Visita prevista</dt><dd>{new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }).format(new Date(summary.startsAt))} · {summary.durationMinutes} min</dd></div></div>
         <div className={styles.fact}><div className={styles.factCopy}><dt>Precio total</dt><dd className={styles.amount}>{ars(summary.total)}</dd></div></div>
       </dl>
     </section>

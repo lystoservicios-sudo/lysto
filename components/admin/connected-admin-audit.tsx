@@ -139,6 +139,7 @@ export function ConnectedAdminAudit({ initial }: { initial: AdminPage<AdminAudit
                       {new Intl.DateTimeFormat('es-AR', {
                         dateStyle: 'medium',
                         timeStyle: 'medium',
+                        hourCycle: 'h23',
                         timeZone: 'America/Argentina/Buenos_Aires'
                       }).format(new Date(item.createdAt))}{' '}
                       (Argentina)

@@ -53,6 +53,7 @@ describe('More account forms with actual transport contracts', () => {
       { id: customerId, current: true, device: 'Este dispositivo', createdAt: '2026-10-14T12:00:00Z', lastSeenAt: '2026-10-14T12:00:00Z' },
       { id: '60000000-0000-4000-8000-000000000002', current: false, device: 'Otro dispositivo', createdAt: '2026-10-13T12:00:00Z', lastSeenAt: null }
     ]} />)
+    expect(screen.getByText(/Última actividad:.*09:00$/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión en Otro dispositivo' }))
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ action: 'revoke', sessionId: '60000000-0000-4000-8000-000000000002' })

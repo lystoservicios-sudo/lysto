@@ -6,7 +6,7 @@ import { adminCustomerDetail, adminCustomerLabel } from '@/lib/operations/admin-
 import { z } from 'zod'
 
 const localDateTime = new Intl.DateTimeFormat('es-AR', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires'
+  dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires'
 })
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {

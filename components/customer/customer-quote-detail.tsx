@@ -191,7 +191,7 @@ export function CustomerQuoteDetail({ quoteId }: { quoteId: string }) {
     {focused ? <div className={styles.focused}>
       <div className={styles.focusedHeader} ref={heading} tabIndex={-1}><button className={styles.backLink} disabled={busy} onClick={close}><ChevronLeft size={18} aria-hidden />Volver al servicio</button><h1 className={styles.title}>Revisar presupuesto</h1></div>
       <QuoteBreakdown quote={row.quote} internal={false} status={row.status} />
-      <p className={styles.hint}><span>{status}</span>{Number.isFinite(expiry) ? ` · Vigencia: ${new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short' }).format(new Date(expiry))}` : ''}</p>
+      <p className={styles.hint}><span>{status}</span>{Number.isFinite(expiry) ? ` · Vigencia: ${new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' }).format(new Date(expiry))}` : ''}</p>
       <p className={styles.subtitle}>{guidance}</p>
       {message ? <p className={styles.notice} role="status">{message}</p> : null}
       <div className={styles.flowActions}>{!accepted ? <button disabled={!ready || busy || needsRecovery} onClick={() => void accept()}>{busy ? 'Consultando…' : 'Aceptar y solicitar profesional'}</button> : null}{needsRecovery ? <button data-secondary disabled={busy} onClick={() => void consult()}>Consultar estado</button> : null}{nextAction}</div>

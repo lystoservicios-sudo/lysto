@@ -9,11 +9,24 @@ import {
   canAccessAdminModule,
   matchesSearch
 } from '@/components/admin/admin-model'
+import { ConnectedAdminAudit } from '@/components/admin/connected-admin-audit'
 import { AdminWorkspace } from '@/components/admin/admin-ui'
 import { CatalogConsole, LiveRecords, OperationsDashboard } from '@/components/admin/live-operations'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin/dashboard' }))
 afterEach(cleanup)
+
+it('shows Argentine audit time with seconds and a stable 24-hour clock', () => {
+  const createdAt = '2026-10-14T03:01:09Z'
+  const item = {
+    id: '00000000-0000-4000-8000-000000000001', createdAt, actorProfileId: null,
+    action: 'job.completed', entityType: 'job', entityId: null, metadata: {}
+  }
+  const { container } = render(<ConnectedAdminAudit initial={{ items: [item], total: 1, nextCursor: null }} />)
+  const stamp = container.querySelector('time')
+  expect(stamp?.getAttribute('datetime')).toBe(createdAt)
+  expect(stamp?.textContent).toContain('00:01:09 (Argentina)')
+})
 
 const queue = {
   total: 3,
